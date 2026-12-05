@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a0f1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finance">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Finance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm personal money app, precise, private
+   IDEA: a night bank statement split into four swipeable pages
+   PICTURE: big saldo + bars on Overzicht; each tab's own figure first
+   COLOUR and TYPE: plum-black ground, white ink, rose = uitgaven, lilac = inkomsten; Inter Tight 300 figures + Inter
+   LAYOUT: fixed top bar, horizontal snap pager, bottom tab bar, + button opens a sheet */
+:root{color-scheme:dark;--bg:#1a0f1f;--panel:#24162b;--line:#3a2a42;--ink:#fff;--mute:#b9a9c4;--rose:#ff8fa3;--dusk:#8f7aa8;--in:#c6b3e0;--ok:#9fe0c0}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+.num{font-family:"Inter Tight",Inter,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input,select{font:inherit;font-size:16px;color:var(--ink)}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--rose);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{flex:none;display:flex;align-items:center;gap:10px;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 10px) max(4vw,14px) 10px;border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand h1{font:700 24px/1 "Inter Tight",Inter,sans-serif;margin:0}
+.logo{width:40px;height:40px;flex:none}
+.month{display:flex;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px}
+.month button{width:40px;height:40px;border-radius:50%;border:0;background:transparent;font-size:20px;color:var(--mute)}
+.month span{min-width:7.8em;text-align:center;font-weight:600;font-size:15px;text-transform:capitalize}
+</style>
+<header class="top">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <defs>
+        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb3c1"/><stop offset="1" stop-color="#e8607c"/></linearGradient>
+        <linearGradient id="lg2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d1a35"/><stop offset="1" stop-color="#1a0f1f"/></linearGradient>
+      </defs>
+      <circle cx="32" cy="34" r="28" fill="#5c2a3c"/><circle cx="32" cy="31" r="28" fill="url(#lg)"/><circle cx="32" cy="31" r="22" fill="url(#lg2)"/>
+      <rect x="21" y="34" width="6" height="11" rx="1.5" fill="#8f7aa8"/><rect x="29" y="27" width="6" height="18" rx="1.5" fill="#c6b3e0"/><rect x="37" y="19" width="6" height="26" rx="1.5" fill="#fff"/>
+      <path d="M19 30 L30 21 L36 25 L46 15 M40 15 H46 V21" fill="none" stroke="#ff8fa3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>Finance</h1>
+  </div>
+  <nav class="month" aria-label="Maand kiezen">
+    <button id="prev" aria-label="Vorige maand">‹</button><span id="mLabel">…</span><button id="next" aria-label="Volgende maand">›</button>
+  </nav>
+</header>
+
+<style>
+.pager{flex:1;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none}
+.pager::-webkit-scrollbar{display:none}
+.page{flex:0 0 100%;scroll-snap-align:start;overflow-y:auto;padding:18px max(4vw,14px) 120px}
+.in{max-width:980px;margin:0 auto}
+h2{font:500 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
+.card{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.lab{color:var(--mute);font-size:14px}
+.big{font:300 clamp(46px,12vw,88px)/1.02 "Inter Tight",Inter,sans-serif;letter-spacing:-.03em}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}
+.pair div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px}
+.pair b{display:block;font:500 22px/1.25 "Inter Tight",Inter,sans-serif}
+.row{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:10px;align-items:center;margin:9px 0;font-size:15px}
+.bar{position:relative;height:10px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;transition:width .4s}
+.empty{color:var(--mute);font-size:15px;margin:6px 0}
+.fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.list{list-style:none;margin:0;padding:0}
+.list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto 44px;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid var(--line)}
+.prow small{grid-column:1;color:var(--mute);font-size:13px}.prow .num{grid-row:1/3;grid-column:2;align-self:center}
+.ptot{font-weight:600}.pres{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}
+.pres div{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 14px}.pres b{display:block;font:500 24px/1.25 "Inter Tight",Inter,sans-serif}
+.sw{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mute);cursor:pointer;min-height:44px}.sw input{width:22px;height:22px;accent-color:#ff8fa3;margin:0}
+.bk{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.bk button{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
+#bkIn{width:100%;margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:14px/1.4 ui-monospace,monospace;resize:vertical}
+.tap{cursor:pointer}.tap:hover,.tap:active{border-color:var(--dusk)}
+.ed{all:unset;cursor:pointer;display:block;min-width:0}.ed:focus-visible{outline:2px solid var(--rose)}
+.dot{width:10px;height:10px;border-radius:50%}
+.meta{font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x{width:44px;height:44px;border:0;border-radius:10px;background:transparent;color:var(--mute);font-size:20px}
+.x:hover{background:var(--line);color:var(--ink)}
+.legend{display:flex;gap:14px;font-size:14px;color:var(--mute);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
+.hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.crow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.crow .bar{grid-column:1/-1;grid-row:2}
+.bud{width:6.5em;height:36px;padding:0 8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;text-align:right}
+</style>
+<main class="pager" id="pager">
+
+<section class="page" id="p-overzicht" aria-label="Overzicht"><div class="in">
+  <span class="lab">Saldo deze maand</span>
+  <div class="big num" id="saldo">€ 0,00</div>
+  <div class="pair">
+    <div class="tap" data-goto="inkomsten" role="button" tabindex="0"><span class="lab">Inkomsten ›</span><b class="num" id="oIn" style="color:var(--in)">€ 0,00</b></div>
+    <div class="tap" data-goto="uitgaven" role="button" tabindex="0"><span class="lab">Uitgaven ›</span><b class="num" id="oOut" style="color:var(--rose)">€ 0,00</b></div>
+    <div class="tap" data-goto="beleggen" role="button" tabindex="0"><span class="lab">Vrij om te beleggen ›</span><b class="num" id="oFree">€ 0,00</b></div>
+  </div>
+  <div class="card"><div class="hd"><h2>Maandplan</h2>
+    <label class="sw"><input type="checkbox" id="loanOn"> Met huislening (<span id="loanAmt" class="num"></span>)</label></div>
+    <div id="plan"></div>
+    <div class="pres"><div><span class="lab">Plan over per maand</span><b class="num" id="planLeft">€ 0</b></div>
+      <div><span class="lab">Uitgegeven deze maand</span><b class="num" id="planReal">€ 0</b></div></div>
+    <p class="note" id="planNote"></p></div>
+  <div class="card"><div class="hd"><h2>Jaaroverzicht <span id="yr"></span></h2>
+    <div class="legend"><span><i style="background:var(--in)"></i>Inkomsten</span><span><i style="background:var(--rose)"></i>Uitgaven</span><span><i style="background:none;border:1.5px dashed var(--mute)"></i>Volgens plan</span></div></div>
+    <div class="fig"><svg id="yChart" role="img" aria-label="Inkomsten en uitgaven per maand"></svg></div>
+    <div class="legend" id="yTot" style="margin-top:8px"></div><p class="note" id="yPlan"></p></div>
+  <div class="card"><h2>Back-up</h2>
+    <p class="note" style="margin-top:0">Kopieer al je gegevens als tekst om ze te bewaren of naar een andere versie van de app over te zetten. Plak een back-up hieronder om hem in te laden.</p>
+    <div class="bk"><button type="button" id="bkCopy">Kopieer back-up</button><span class="lab" id="bkMsg" role="status"></span></div>
+    <textarea id="bkIn" rows="3" placeholder="Plak hier een back-up"></textarea>
+    <div class="bk"><button type="button" id="bkLoad">Back-up inladen</button></div></div>
+  <p class="note" id="store">Gegevens laden…</p>
+</div></section>
+
+<section class="page" id="p-uitgaven" aria-label="Uitgaven"><div class="in">
+  <span class="lab">Uitgaven deze maand</span>
+  <div class="big num" id="uTot" style="color:var(--rose)">€ 0,00</div>
+  <div class="card"><div class="hd"><h2>Per categorie</h2><span class="lab">Budget per maand</span></div><div id="uCats"></div>
+  <p class="note">Vul een budget in; de balk kleurt rood als je erover gaat.</p></div>
+  <div class="card"><h2>Boekingen</h2><ul class="list" id="uList"></ul></div>
+</div></section>
+
+<section class="page" id="p-inkomsten" aria-label="Inkomsten"><div class="in">
+  <span class="lab">Inkomsten deze maand</span>
+  <div class="big num" id="iTot" style="color:var(--in)">€ 0,00</div>
+  <div class="pair">
+    <div><span class="lab">Gemiddeld per maand dit jaar</span><b class="num" id="iAvg">€ 0,00</b></div>
+    <div><span class="lab">Totaal dit jaar</span><b class="num" id="iYear">€ 0,00</b></div>
+    <div><span class="lab">Spaarquote deze maand</span><b class="num" id="iRate">–</b></div>
+  </div>
+  <div class="card"><h2>Boekingen</h2><ul class="list" id="iList"></ul></div>
+</div></section>
+
+<style>
+.seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:4px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;border-radius:999px;padding:0 16px;height:40px;color:var(--mute);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:#1a0f1f}
+.sub[hidden]{display:none}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;color:var(--mute);font-weight:500;font-size:13px;padding:6px 6px 6px 0}
+.tbl td{padding:8px 6px 8px 0;border-top:1px solid var(--line);vertical-align:middle}
+.tbl .r{text-align:right}
+.tbl input{width:7em;height:36px;padding:0 8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;text-align:right}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:block;font-size:14px;color:var(--mute)}
+label input,label select{display:block;width:100%;margin-top:4px;height:46px;padding:0 12px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.pos{color:var(--ok)}.neg{color:var(--rose)}
+</style>
+<section class="page" id="p-beleggen" aria-label="Beleggen"><div class="in">
+  <div class="seg" role="group" aria-label="Onderdeel">
+    <button data-sub="port" aria-pressed="true">Portefeuille</button><button data-sub="calc" aria-pressed="false">Groeicalculator</button><button data-sub="trade" aria-pressed="false">Tradingdagboek</button>
+  </div>
+
+  <div class="sub" id="s-port">
+    <div class="card"><span class="lab">Waarde van je beleggingen</span><div class="big num" id="pVal">€ 0,00</div>
+      <div class="pair"><div><span class="lab">Ingelegd</span><b class="num" id="pIn">€ 0,00</b></div><div><span class="lab">Rendement</span><b class="num" id="pRet">–</b></div></div></div>
+    <div class="card"><h2>Posities</h2>
+      <div class="scroll"><table class="tbl stack" id="pTbl"><thead><tr><th>Naam</th><th>Soort</th><th class="r">Ingelegd</th><th class="r">Huidige waarde</th><th class="r">Resultaat</th><th></th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Werk de huidige waarde bij vanuit je KBC- of broker-app; ik kan koersen voor je opzoeken in de chat.</p></div>
+  </div>
+
+  <div class="sub" id="s-calc" hidden>
+    <div class="card"><span class="lab">Na <span id="cY">20</span> jaar</span><div class="big num" id="cEnd">€ 0</div>
+      <div class="pair"><div><span class="lab">Zelf ingelegd</span><b class="num" id="cPaid">€ 0</b></div><div><span class="lab">Groei</span><b class="num pos" id="cGrow">€ 0</b></div></div>
+      <div class="grid" style="margin-top:14px">
+        <label>Startbedrag (€)<input id="cStart" inputmode="decimal"></label>
+        <label>Per maand (€)<input id="cMonth" inputmode="decimal"></label>
+        <label>Rendement per jaar (%)<input id="cRate" inputmode="decimal"></label>
+        <label>Aantal jaren<input id="cYears" inputmode="numeric"></label>
+      </div>
+      <div class="fig" style="margin-top:12px"><svg id="cChart" role="img" aria-label="Groei van je inleg"></svg></div>
+      <div class="legend"><span><i style="background:var(--dusk)"></i>Ingelegd</span><span><i style="background:var(--ok)"></i>Groei</span></div>
+      <p class="note">Rekenvoorbeeld met een vast rendement. Echte rendementen schommelen en zijn niet gegarandeerd; kosten en beurstaks zitten er niet in.</p></div>
+  </div>
+
+  <div class="sub" id="s-trade" hidden>
+    <div class="card"><span class="lab">Resultaat van al je trades</span><div class="big num" id="tRes">€ 0,00</div>
+      <div class="pair"><div><span class="lab">Speelpot nu</span><b class="num" id="tPot">€ 0,00</b></div><div><span class="lab">Trades / winst</span><b class="num" id="tWin">0 / –</b></div><div><span class="lab">Max verlies per trade</span><b class="num" id="tLim">€ 0,00</b></div></div>
+      <div class="grid" style="margin-top:14px">
+        <label>Startpot trading (€)<input id="tPotIn" inputmode="decimal"></label>
+        <label>Max verlies per trade (% van pot)<input id="tMaxIn" inputmode="decimal"></label>
+      </div></div>
+    <div class="card"><h2>Trades</h2><ul class="list" id="tList"></ul></div>
+  </div>
+</div></section>
+</main>
+
+<style>
+.tabs{flex:none;display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+.tabs button{height:60px;border:0;background:transparent;color:var(--mute);font-size:13px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.tabs svg{width:22px;height:22px}
+.tabs button[aria-current=page]{color:var(--ink)}
+.tabs button[aria-current=page] svg{stroke:var(--rose)}
+.fab{position:fixed;right:max(4vw,16px);bottom:calc(76px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--rose);color:#1a0f1f;font-size:32px;line-height:1;box-shadow:0 8px 24px #0008}
+</style>
+<nav class="tabs" aria-label="Pagina's">
+  <button data-go="overzicht"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Overzicht</button>
+  <button data-go="uitgaven"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v14M6 12l6 6 6-6"/></svg>Uitgaven</button>
+  <button data-go="inkomsten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20V6M6 12l6-6 6 6"/></svg>Inkomsten</button>
+  <button data-go="beleggen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg>Beleggen</button>
+</nav>
+<button class="fab" id="fab" aria-label="Toevoegen">+</button>
+
+<style>
+.sheet{position:fixed;inset:0;background:#000a;display:none;align-items:flex-end;justify-content:center;z-index:5}
+.sheet.open{display:flex}
+.sheet form{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:20px 20px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:92dvh;overflow-y:auto}
+.sheet .grid{margin-top:12px}
+.sheet .acts{display:flex;gap:10px;margin-top:14px}
+.sheet .acts button{flex:1;height:48px;border-radius:12px;border:1px solid var(--line);background:transparent;font-weight:600}
+.sheet .acts .go{background:var(--ink);color:#1a0f1f;border:0}
+.err{color:var(--rose);font-size:14px;min-height:1.4em;margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#1a0f1f;border-radius:12px;padding:8px 8px 8px 16px;display:none;gap:12px;align-items:center;font-weight:500;max-width:92vw;z-index:6}
+.toast button{height:40px;border:0;border-radius:8px;padding:0 14px;background:#1a0f1f;color:#fff}
+</style>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shH">
+  <form id="form" autocomplete="off"><h2 id="shH">Nieuw</h2><div id="fields"></div><p class="err" id="err" role="status"></p>
+    <div class="acts"><button type="button" id="cancel">Annuleren</button><button class="go" type="submit">Opslaan</button></div></form>
+</div>
+<div class="toast" id="toast"><span>Verwijderd</span><button id="undo">Ongedaan maken</button></div>
+
+<script>
+{
+const OUT=["Eten","Nutsvoorzieningen","Wonen","Vervoer","Abonnementen","Vrije tijd","Andere uitgaven"];
+const IN=["Loon Advipro","Andere inkomsten"];
+const COL={Eten:"#ff8fa3",Nutsvoorzieningen:"#ffd97a",Wonen:"#ffb38a",Vervoer:"#8fd3ff",Abonnementen:"#b8a0ff","Vrije tijd":"#9fe0c0","Andere uitgaven":"#8f7aa8","Loon Advipro":"#c6b3e0","Andere inkomsten":"#e6dcf2"};
+const MN=["januari","februari","maart","april","mei","juni","juli","augustus","september","oktober","november","december"];
+const PAGES=["overzicht","uitgaven","inkomsten","beleggen"];
+const $=id=>document.getElementById(id);
+const eur=new Intl.NumberFormat("nl-BE",{style:"currency",currency:"EUR"});
+const eur0=new Intl.NumberFormat("nl-BE",{style:"currency",currency:"EUR",minimumFractionDigits:0,maximumFractionDigits:0});
+const fmt=c=>eur.format(c/100);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
+const parseEur=s=>{s=String(s).trim().replace(/\s|€/g,"");if(/,/.test(s))s=s.replace(/\./g,"").replace(",",".");const v=parseFloat(s);return isFinite(v)?Math.round(v*100):NaN};
+const toInput=c=>(c/100).toFixed(2).replace(".",",");
+const newId=()=>"e"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const dmy=d=>String(d).split("-").reverse().join("/");
+
+/* ---------- state + storage ---------- */
+const S={ledger:[],positions:[],trades:[]};
+let settings={budgets:{Eten:60000,"Vrije tijd":32000,Nutsvoorzieningen:15000},pot:10000,maxLoss:2,calc:{start:50000,month:10000,rate:6,years:20},
+  plan:[{l:"Loon Normec Advipro",t:"in",a:224000},{l:"Maaltijdcheques",t:"in",a:20000},
+    {l:"Eten",s:"€ 120 per week × 4",t:"out",a:48000},{l:"Takeaway op vrijdag",s:"€ 30 per week × 4",t:"out",a:12000},
+    {l:"Vrije tijd en shopping",s:"€ 50 à 80 per weekend × 4",t:"out",a:32000,lo:20000},{l:"Nutsvoorzieningen",s:"gas, elektriciteit, water",t:"out",a:15000}],
+  loan:110000,loanOn:false};
+let db=null,page="overzicht",sub="port",cur=new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),1);
+const ym=()=>cur.getFullYear()+"-"+pad(cur.getMonth()+1);
+const lsGet=(k,d)=>{try{const v=localStorage.getItem("fin2-"+k);return v?JSON.parse(v):d}catch(e){return d}};
+const lsSet=(k,v)=>{try{localStorage.setItem("fin2-"+k,JSON.stringify(v))}catch(e){}};
+async function put(c,o){if(db)await db.collection(c).doc(o.id).set(o);else{S[c]=S[c].filter(x=>x.id!==o.id).concat(o);lsSet(c,S[c]);render()}}
+async function del(c,id){if(db)await db.collection(c).doc(id).delete();else{S[c]=S[c].filter(x=>x.id!==id);lsSet(c,S[c]);render()}}
+let setBusy=Promise.resolve();
+function saveSettings(){if(db){setBusy=setBusy.then(()=>db.doc("settings/main").set(settings)).catch(()=>{})}else lsSet("settings",settings);render()}
+
+/* ---------- render ---------- */
+const sum=(a,f)=>a.reduce((s,e)=>s+(f?f(e):e.a),0);
+const monthOf=k=>S.ledger.filter(e=>e.d&&e.d.slice(0,7)===k);
+function entryLi(e){return `<li><span class="dot" style="background:${COL[e.cat]||"#888"}"></span>
+  <button class="ed" data-edit="${esc(e.id)}" aria-label="Wijzig ${esc(e.cat)}"><div>${esc(e.cat)}</div><div class="meta">${esc(dmy(e.d))}${e.n?" · "+esc(e.n):""} · tik om te wijzigen</div></button>
+  <span class="num" style="color:${e.t==="in"?"var(--in)":"var(--rose)"}">${e.t==="in"?"+":"−"} ${fmt(e.a)}</span>
+  <button class="x" data-del="ledger" data-id="${esc(e.id)}" aria-label="Verwijder">×</button></li>`}
+function render(){
+  const m=ym(),mine=monthOf(m).sort((a,b)=>b.d.localeCompare(a.d)),y=cur.getFullYear();
+  $("mLabel").textContent=MN[cur.getMonth()]+" "+y;$("yr").textContent=y;
+  const ins=mine.filter(e=>e.t==="in"),outs=mine.filter(e=>e.t==="out"),tin=sum(ins),tout=sum(outs),s=tin-tout;
+  $("saldo").textContent=fmt(s);$("saldo").style.color=s<0?"var(--rose)":"var(--ink)";
+  $("oIn").textContent=fmt(tin);$("oOut").textContent=fmt(tout);$("oFree").textContent=fmt(Math.max(0,s));
+  /* maandplan */
+  {const P=settings.plan||[],pi=sum(P.filter(x=>x.t==="in")),po=sum(P.filter(x=>x.t==="out"))+(settings.loanOn?settings.loan:0),left=pi-po;
+  const line=x=>`<div class="prow"><span>${esc(x.l)}</span>${x.s?`<small>${esc(x.s)}</small>`:""}<span class="num" style="color:${x.t==="in"?"var(--in)":"var(--rose)"}">${x.t==="in"?"+":"−"} ${esc(x.lo?eur0.format(x.lo/100)+" à "+eur0.format(x.a/100):eur0.format(x.a/100))}</span></div>`;
+  const outs2=P.filter(x=>x.t==="out").concat(settings.loanOn?[{l:"Lening huis",s:"vanaf je aankoop",t:"out",a:settings.loan}]:[]);
+  $("plan").innerHTML=P.filter(x=>x.t==="in").map(line).join("")+`<div class="prow ptot"><span>Inkomsten</span><span class="num" style="color:var(--in)">${esc(eur0.format(pi/100))}</span></div>`
+    +outs2.map(line).join("")+`<div class="prow ptot"><span>Uitgaven (maximum)</span><span class="num" style="color:var(--rose)">${esc(eur0.format(po/100))}</span></div>`;
+  $("planLeft").textContent=eur0.format(left/100);$("planLeft").className="num "+(left<0?"neg":"pos");
+  $("planReal").innerHTML=esc(fmt(tout))+`<small class="lab" style="display:block;font:14px Inter,sans-serif">van ${esc(eur0.format(po/100))} gepland</small>`;$("loanAmt").textContent=eur0.format(settings.loan/100);$("loanOn").checked=!!settings.loanOn;
+  $("planNote").textContent="Een maand telt gemiddeld 4,3 weken, dus reken op iets meer voor eten. Je maaltijdcheques (€ 200) gaan enkel naar eten, dus uit eigen zak betaal je voor eten ongeveer "+eur0.format((48000+12000-20000)/100)+"."+(settings.loanOn?"":" Zet de huislening aan om te zien wat er dan overblijft.")}
+  /* uitgaven */
+  $("uTot").textContent=fmt(tout);
+  const by=OUT.map(c=>[c,sum(outs.filter(e=>e.cat===c))]),mx=Math.max(1,...by.map(x=>Math.max(x[1],settings.budgets[x[0]]||0)));
+  $("uCats").innerHTML=by.map(([c,v])=>{const b=settings.budgets[c]||0,over=b&&v>b;
+    return `<div class="crow"><span>${c}</span>
+    <div class="bar"><i style="width:${v/mx*100}%;background:${over?"var(--rose)":COL[c]}"></i>${b?`<b style="position:absolute;top:0;bottom:0;left:${b/mx*100}%;width:2px;background:#fff"></b>`:""}</div>
+    <span class="num${over?" neg":""}">${fmt(v)}</span><input class="bud num" data-bud="${c}" inputmode="decimal" aria-label="Budget ${c}" placeholder="budget" value="${b?toInput(b):""}"></div>`}).join("");
+  $("uList").innerHTML=outs.length?outs.map(entryLi).join(""):`<li style="display:block"><p class="empty">Nog geen uitgaven in ${MN[cur.getMonth()]}. Tik op + om er een toe te voegen.</p></li>`;
+  /* inkomsten */
+  $("iTot").textContent=fmt(tin);
+  const yIns=S.ledger.filter(e=>e.t==="in"&&e.d.slice(0,4)===String(y)),months=new Set(yIns.map(e=>e.d.slice(0,7))).size;
+  $("iYear").textContent=fmt(sum(yIns));$("iAvg").textContent=fmt(months?Math.round(sum(yIns)/months):0);
+  $("iRate").textContent=tin?Math.round(s/tin*100)+" %":"–";
+  $("iList").innerHTML=ins.length?ins.map(entryLi).join(""):`<li style="display:block"><p class="empty">Nog geen inkomsten in ${MN[cur.getMonth()]}. Tik op + om je loon toe te voegen.</p></li>`;
+  /* portefeuille */
+  const P=S.positions.slice().sort((a,b)=>String(a.name).localeCompare(b.name)),pi=sum(P,p=>p.inleg||0),pv=sum(P,p=>p.waarde||0);
+  $("pVal").textContent=fmt(pv);$("pIn").textContent=fmt(pi);
+  $("pRet").innerHTML=pi?`<span class="${pv>=pi?"pos":"neg"}">${esc(fmt(pv-pi))} (${((pv-pi)/pi*100).toFixed(1).replace(".",",")} %)</span>`:"–";
+  $("pTbl").tBodies[0].innerHTML=P.length?P.map(p=>{const r=(p.waarde||0)-(p.inleg||0);return `<tr><td>${esc(p.name)}</td><td>${esc(p.kind)}</td>
+    <td class="r num">${fmt(p.inleg||0)}</td><td class="r"><input class="num" data-val="${esc(p.id)}" inputmode="decimal" value="${toInput(p.waarde||0)}" aria-label="Huidige waarde ${esc(p.name)}"></td>
+    <td class="r num ${r>=0?"pos":"neg"}">${fmt(r)}</td><td class="r"><button class="x" data-del="positions" data-id="${esc(p.id)}" aria-label="Verwijder">×</button></td></tr>`}).join("")
+    :`<tr><td colspan="6"><p class="empty">Nog geen posities. Tik op + om bijvoorbeeld een wereld-ETF toe te voegen.</p></td></tr>`;
+  /* trading */
+  const T=S.trades.slice().sort((a,b)=>b.d.localeCompare(a.d)),tr=sum(T,t=>t.res||0),lim=Math.round(settings.pot*settings.maxLoss/100),wins=T.filter(t=>t.res>0).length;
+  $("tRes").textContent=fmt(tr);$("tRes").className="big num "+(tr>0?"pos":tr<0?"neg":"");
+  $("tPot").textContent=fmt(settings.pot+tr);$("tLim").textContent=fmt(lim);
+  $("tWin").textContent=T.length+" / "+(T.length?Math.round(wins/T.length*100)+" %":"–");
+  $("tList").innerHTML=T.length?T.map(t=>{const bad=t.res<0&&-t.res>lim;return `<li><span class="dot" style="background:${t.res>=0?"var(--ok)":"var(--rose)"}"></span>
+    <div><div>${esc(t.prod)} · ${esc(t.dir)}</div><div class="meta">${esc(dmy(t.d))} · inzet ${esc(fmt(t.inzet||0))}${bad?" · boven je verlieslimiet":""}${t.n?" · "+esc(t.n):""}</div></div>
+    <span class="num ${t.res>=0?"pos":"neg"}">${t.res>=0?"+":"−"} ${fmt(Math.abs(t.res))}</span>
+    <button class="x" data-del="trades" data-id="${esc(t.id)}" aria-label="Verwijder">×</button></li>`}).join("")
+    :`<li style="display:block"><p class="empty">Nog geen trades. Oefen gerust eerst op een demorekening en log die hier.</p></li>`;
+  syncInputs();drawYear();drawCalc();
+}
+function syncInputs(){const a=document.activeElement,c=settings.calc;
+  [["cStart",toInput(c.start)],["cMonth",toInput(c.month)],["cRate",String(c.rate).replace(".",",")],["cYears",c.years],["tPotIn",toInput(settings.pot)],["tMaxIn",String(settings.maxLoss).replace(".",",")]]
+  .forEach(([id,v])=>{if(a!==$(id))$(id).value=v})}
+
+/* ---------- charts ---------- */
+const yS=$("yChart"),cS=$("cChart");
+function drawYear(){
+  const W=yS.clientWidth,H=yS.clientHeight;if(!W)return;const y=cur.getFullYear();
+  const data=MN.map((_,i)=>{const r=monthOf(y+"-"+pad(i+1));return[sum(r.filter(e=>e.t==="in")),sum(r.filter(e=>e.t==="out"))]});
+  const P=settings.plan||[],pIn=sum(P.filter(x=>x.t==="in")),pOut=sum(P.filter(x=>x.t==="out"))+(settings.loanOn?settings.loan:0);
+  const mx=Math.max(1,pIn,pOut,...data.flat()),L=W<520?6:56,B=26,T=10,cw=(W-L-6)/12,bw=Math.max(3,cw*.32);let g="";
+  if(W>=520)for(let k=0;k<=3;k++){const yy=H-B-(H-B-T)*k/3;g+=`<line x1="${L}" x2="${W-6}" y1="${yy}" y2="${yy}" stroke="#3a2a42"/><text x="${L-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="#b9a9c4">${esc(eur0.format(mx*k/300))}</text>`}
+  data.forEach(([a,b],i)=>{const x=L+i*cw+cw/2,h1=(H-B-T)*a/mx,h2=(H-B-T)*b/mx,on=i===cur.getMonth();
+    const g1=(H-B-T)*pIn/mx,g2=(H-B-T)*pOut/mx;
+    g+=`<rect x="${x-bw-1}" y="${H-B-g1}" width="${bw}" height="${g1}" rx="2" fill="none" stroke="#c6b3e0" stroke-dasharray="3 3" opacity=".8"/><rect x="${x+1}" y="${H-B-g2}" width="${bw}" height="${g2}" rx="2" fill="none" stroke="#ff8fa3" stroke-dasharray="3 3" opacity=".8"/>`;
+    g+=`<rect x="${x-bw-1}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="2" fill="#c6b3e0" opacity="${on?1:.7}"/><rect x="${x+1}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="2" fill="#ff8fa3" opacity="${on?1:.7}"/>
+    <text x="${x}" y="${H-8}" text-anchor="middle" font-size="12" fill="${on?"#fff":"#b9a9c4"}" font-weight="${on?600:400}">${W<520?MN[i][0].toUpperCase():MN[i].slice(0,3)}</text>`});
+  yS.innerHTML=g;const ti=sum(data,d=>d[0]),to=sum(data,d=>d[1]);
+  $("yPlan").textContent="Gevulde balken zijn wat je echt hebt geboekt; de stippellijnen tonen je maandplan: "+eur0.format(pIn/100)+" in en "+eur0.format(pOut/100)+" uit"+(settings.loanOn?" (met huislening)":"")+", dus "+eur0.format((pIn-pOut)/100)+" over per maand.";
+  $("yTot").innerHTML=`<span>Inkomsten: <b class="num" style="color:#fff">${esc(fmt(ti))}</b></span><span>Uitgaven: <b class="num" style="color:#fff">${esc(fmt(to))}</b></span><span>Gespaard: <b class="num" style="color:#fff">${esc(fmt(ti-to))}</b></span>`;
+}
+function calcSeries(){const c=settings.calc,r=c.rate/100/12,yrs=Math.max(1,Math.min(60,Math.round(c.years)||1));let v=c.start/100,paid=c.start/100;const out=[[0,v,paid]];
+  for(let m=1;m<=yrs*12;m++){v=v*(1+r)+c.month/100;paid+=c.month/100;if(m%12===0)out.push([m/12,v,paid])}return out}
+function drawCalc(){
+  const ser=calcSeries(),last=ser[ser.length-1];
+  $("cY").textContent=last[0];$("cEnd").textContent=eur0.format(last[1]);$("cPaid").textContent=eur0.format(last[2]);$("cGrow").textContent=eur0.format(last[1]-last[2]);
+  const W=cS.clientWidth,H=cS.clientHeight;if(!W)return;
+  const mx=Math.max(1,last[1]),L=W<520?6:64,B=24,T=10,n=ser.length-1,X=i=>L+(W-L-8)*i/n,Y=v=>H-B-(H-B-T)*v/mx;
+  const area=k=>`M${X(0)},${H-B} `+ser.map((p,i)=>`L${X(i)},${Y(p[k])}`).join(" ")+` L${X(n)},${H-B}Z`;
+  let g="";if(W>=520)for(let k=0;k<=3;k++){const yy=Y(mx*k/3);g+=`<line x1="${L}" x2="${W-8}" y1="${yy}" y2="${yy}" stroke="#3a2a42"/><text x="${L-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="#b9a9c4">${esc(eur0.format(mx*k/3))}</text>`}
+  g+=`<path d="${area(1)}" fill="#9fe0c0" opacity=".85"/><path d="${area(2)}" fill="#8f7aa8"/>`;
+  const step=n>20?10:n>10?5:2;ser.forEach((p,i)=>{if(i%step===0||i===n)g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="#b9a9c4">${p[0]}j</text>`});
+  cS.innerHTML=g;
+}
+const ro=new ResizeObserver(()=>{drawYear();drawCalc()});ro.observe(yS);ro.observe(cS);
+
+/* ---------- pager ---------- */
+const pager=$("pager");
+function setTab(p){page=p;document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-current",b.dataset.go===p?"page":"false"));
+  $("fab").setAttribute("aria-label",{overzicht:"Boeking toevoegen",uitgaven:"Uitgave toevoegen",inkomsten:"Inkomst toevoegen",beleggen:"Toevoegen"}[p]);
+  try{history.replaceState(null,"","#"+p)}catch(e){}}
+function go(p,smooth=true){const el=$("p-"+p);if(!el)return;pager.scrollTo({left:el.offsetLeft,behavior:smooth?"smooth":"auto"});setTab(p)}
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
+let st;pager.addEventListener("scroll",()=>{clearTimeout(st);st=setTimeout(()=>{const i=Math.round(pager.scrollLeft/pager.clientWidth);if(PAGES[i]&&PAGES[i]!==page)setTab(PAGES[i])},80)});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();const g=e.target.closest&&e.target.closest("[data-goto]");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();go(g.dataset.goto);return}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||$("sheet").classList.contains("open"))return;
+  const i=PAGES.indexOf(page);if(e.key==="ArrowRight"&&i<3)go(PAGES[i+1]);if(e.key==="ArrowLeft"&&i>0)go(PAGES[i-1])});
+window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(PAGES.includes(h)&&h!==page)go(h)});
+document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{sub=b.dataset.sub;
+  document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  ["port","calc","trade"].forEach(k=>$("s-"+k).hidden=k!==sub);drawCalc()}));
+
+$("prev").addEventListener("click",()=>{cur=new Date(cur.getFullYear(),cur.getMonth()-1,1);render()});
+$("next").addEventListener("click",()=>{cur=new Date(cur.getFullYear(),cur.getMonth()+1,1);render()});
+
+/* ---------- sheet form ---------- */
+let mode="out",editing=null;
+const opts=a=>a.map(c=>`<option>${c}</option>`).join("");
+function defDate(){const t=today();return t.slice(0,7)===ym()?t:ym()+"-01"}
+function openSheet(o){
+  editing=o&&o.id?o:null;
+  mode=editing?editing.t:page==="inkomsten"?"in":page==="beleggen"?(sub==="trade"?"trade":"pos"):(page==="uitgaven"?"out":"out");
+  const both=page==="overzicht"&&!editing;let h="";
+  if(mode==="in"||mode==="out"){
+    h=`${both?`<div class="seg" role="group" aria-label="Soort" style="margin-top:4px"><button type="button" data-m="out" aria-pressed="true">Uitgave</button><button type="button" data-m="in" aria-pressed="false">Inkomst</button></div>`:""}
+    <div class="grid"><label>Categorie<select id="fCat">${opts(mode==="in"?IN:OUT)}</select></label>
+    <label>Bedrag (€)<input id="fAmt" inputmode="decimal" placeholder="0,00"></label>
+    <label>Datum<input id="fDate" type="date" value="${defDate()}"></label>
+    ${editing?"":`<label>Elke maand herhalen<select id="fRep"><option value="0">Nee</option><option value="12">Ja, de komende 12 maanden</option></select></label>`}
+    <label style="grid-column:1/-1">Notitie<input id="fNote" maxlength="80" placeholder="bv. Delhaize, voorschot Engie"></label></div>`;
+    $("shH").textContent=editing?"Boeking wijzigen":both?"Nieuwe boeking":mode==="in"?"Nieuwe inkomst":"Nieuwe uitgave";
+  }else if(mode==="pos"){
+    h=`<div class="grid"><label style="grid-column:1/-1">Naam<input id="fName" maxlength="60" placeholder="bv. iShares Core MSCI World"></label>
+    <label>Soort<select id="fKind"><option>ETF</option><option>Aandeel</option><option>Andere</option></select></label>
+    <label>Ingelegd (€)<input id="fAmt" inputmode="decimal" placeholder="0,00"></label>
+    <label>Huidige waarde (€)<input id="fVal" inputmode="decimal" placeholder="zelfde als ingelegd"></label></div>`;$("shH").textContent="Nieuwe positie";
+  }else{
+    h=`<div class="grid"><label>Datum<input id="fDate" type="date" value="${today()}"></label>
+    <label>Product<input id="fName" maxlength="40" placeholder="bv. Apple, EUR/USD"></label>
+    <label>Richting<select id="fDir"><option>Long</option><option>Short</option></select></label>
+    <label>Inzet (€)<input id="fAmt" inputmode="decimal" placeholder="0,00"></label>
+    <label>Resultaat (€, verlies met −)<input id="fRes" inputmode="decimal" placeholder="bv. -4,50"></label>
+    <label style="grid-column:1/-1">Wat leerde je?<input id="fNote" maxlength="100" placeholder="bv. te vroeg ingestapt"></label></div>`;$("shH").textContent="Nieuwe trade";
+  }
+  $("fields").innerHTML=h;
+  if(editing){$("fCat").value=editing.cat;$("fAmt").value=toInput(editing.a);$("fDate").value=editing.d;$("fNote").value=editing.n||""}$("err").textContent="";$("sheet").classList.add("open");
+  $("fields").querySelectorAll("[data-m]").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.m;
+    $("fields").querySelectorAll("[data-m]").forEach(x=>x.setAttribute("aria-pressed",x===b));$("fCat").innerHTML=opts(mode==="in"?IN:OUT)}));
+  setTimeout(()=>{const f=$("fName")||$("fAmt");f&&f.focus()},50);
+}
+function closeSheet(){$("sheet").classList.remove("open")}
+$("fab").addEventListener("click",()=>openSheet());$("cancel").addEventListener("click",closeSheet);
+$("sheet").addEventListener("click",e=>{if(e.target===$("sheet"))closeSheet()});
+$("form").addEventListener("submit",async ev=>{
+  ev.preventDefault();const E=t=>{$("err").textContent=t};
+  try{
+    if(mode==="in"||mode==="out"){
+      const a=parseEur($("fAmt").value),d=$("fDate").value;if(!(a>0))return E("Vul een bedrag groter dan nul in.");if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return E("Kies een datum.");
+      const base={t:mode,cat:$("fCat").value,a,n:$("fNote").value.trim().slice(0,80)};
+      if(editing){await put("ledger",{...base,id:editing.id,d});closeSheet();return}
+      const rep=+$("fRep").value,[yy,mm,dd]=d.split("-").map(Number);
+      for(let k=0;k<=rep;k++){const nx=new Date(yy,mm-1+k,1),lastD=new Date(nx.getFullYear(),nx.getMonth()+1,0).getDate();
+        await put("ledger",{...base,id:newId(),d:nx.getFullYear()+"-"+pad(nx.getMonth()+1)+"-"+pad(Math.min(dd,lastD))})}
+    }else if(mode==="pos"){
+      const name=$("fName").value.trim(),a=parseEur($("fAmt").value),v=$("fVal").value.trim()?parseEur($("fVal").value):a;
+      if(!name)return E("Geef de positie een naam.");if(!(a>=0)||!(v>=0))return E("Vul geldige bedragen in.");
+      await put("positions",{id:newId(),name:name.slice(0,60),kind:$("fKind").value,inleg:a,waarde:v,upd:today()});
+    }else{
+      const name=$("fName").value.trim(),a=parseEur($("fAmt").value),r=parseEur($("fRes").value),d=$("fDate").value;
+      if(!name)return E("Vul het product in.");if(!(a>0))return E("Vul je inzet in.");if(isNaN(r))return E("Vul het resultaat in (verlies met een min).");
+      await put("trades",{id:newId(),d,prod:name.slice(0,40),dir:$("fDir").value,inzet:a,res:r,n:$("fNote").value.trim().slice(0,100)});
+    }
+    closeSheet();
+  }catch(x){E(x&&x.code==="quota_exceeded"?"De opslag is vol: verwijder oude gegevens.":"Opslaan lukte niet. Probeer het opnieuw.")}
+});
+
+/* ---------- inline edits, delete, undo ---------- */
+let last=null,toastT;
+document.addEventListener("click",async e=>{const g=e.target.closest("[data-goto]");if(g){go(g.dataset.goto);return}
+  const ed=e.target.closest("[data-edit]");if(ed){const o=S.ledger.find(x=>x.id===ed.dataset.edit);if(o)openSheet(o);return}
+  const b=e.target.closest("[data-del]");if(!b)return;
+  const c=b.dataset.del,o=S[c].find(x=>x.id===b.dataset.id);if(!o)return;
+  try{await del(c,o.id)}catch(x){return}last={c,o};$("toast").style.display="flex";clearTimeout(toastT);toastT=setTimeout(()=>$("toast").style.display="none",6000)});
+$("undo").addEventListener("click",async()=>{if(last){await put(last.c,last.o);last=null}$("toast").style.display="none"});
+document.addEventListener("change",async e=>{const t=e.target;
+  if(t.id==="loanOn"){settings.loanOn=t.checked;const b={...settings.budgets};if(t.checked)b.Wonen=settings.loan;else delete b.Wonen;settings.budgets=b;saveSettings();return}
+  if(t.dataset.bud){const v=t.value.trim()?parseEur(t.value):0;if(v>=0){settings.budgets={...settings.budgets,[t.dataset.bud]:v};saveSettings()}}
+  else if(t.dataset.val){const p=S.positions.find(x=>x.id===t.dataset.val),v=parseEur(t.value);if(p&&v>=0)await put("positions",{...p,waarde:v,upd:today()}).catch(()=>{})}
+  else if(["cStart","cMonth","cRate","cYears","tPotIn","tMaxIn"].includes(t.id)){
+    const c={...settings.calc},n=s=>parseFloat(String(s).replace(",","."));
+    if(t.id==="cStart"){const v=parseEur(t.value);if(v>=0)c.start=v}
+    if(t.id==="cMonth"){const v=parseEur(t.value);if(v>=0)c.month=v}
+    if(t.id==="cRate"){const v=n(t.value);if(isFinite(v)&&v>-50&&v<50)c.rate=v}
+    if(t.id==="cYears"){const v=Math.round(n(t.value));if(v>=1&&v<=60)c.years=v}
+    settings.calc=c;
+    if(t.id==="tPotIn"){const v=parseEur(t.value);if(v>=0)settings.pot=v}
+    if(t.id==="tMaxIn"){const v=n(t.value);if(v>0&&v<=100)settings.maxLoss=v}
+    saveSettings()}
+});
+document.addEventListener("input",e=>{if(/^c(Start|Month|Rate|Years)$/.test(e.target.id)){const c={...settings.calc},v=e.target.value,n=parseFloat(String(v).replace(",","."));
+  if(e.target.id==="cRate"&&isFinite(n))c.rate=n;if(e.target.id==="cYears"&&n>=1&&n<=60)c.years=Math.round(n);
+  if(e.target.id==="cStart"&&parseEur(v)>=0)c.start=parseEur(v);if(e.target.id==="cMonth"&&parseEur(v)>=0)c.month=parseEur(v);
+  const keep=settings.calc;settings.calc=c;drawCalc();settings.calc=keep}});
+
+/* ---------- back-up ---------- */
+$("bkCopy").addEventListener("click",async()=>{const txt=JSON.stringify({app:"finance",v:1,ledger:S.ledger,positions:S.positions,trades:S.trades,settings});
+  try{await navigator.clipboard.writeText(txt);$("bkMsg").textContent="Gekopieerd: "+S.ledger.length+" boekingen."}catch(e){$("bkIn").value=txt;$("bkIn").select();$("bkMsg").textContent="Kopiëren lukte niet: selecteer de tekst in het vak en kopieer hem zelf."}});
+$("bkLoad").addEventListener("click",async()=>{let d;try{d=JSON.parse($("bkIn").value)}catch(e){$("bkMsg").textContent="Dit is geen geldige back-up.";return}
+  if(!d||d.app!=="finance"){$("bkMsg").textContent="Dit is geen back-up van Finance.";return}
+  const ok={ledger:o=>o&&typeof o.id==="string"&&(o.t==="in"||o.t==="out")&&typeof o.a==="number"&&/^\d{4}-\d{2}-\d{2}$/.test(o.d),
+    positions:o=>o&&typeof o.id==="string"&&typeof o.inleg==="number",trades:o=>o&&typeof o.id==="string"&&typeof o.res==="number"};
+  let n=0;try{for(const c of ["ledger","positions","trades"]){const have=new Set(S[c].map(x=>x.id));for(const o of (Array.isArray(d[c])?d[c]:[]))if(ok[c](o)&&!have.has(o.id)){await put(c,o);n++}}
+    if(d.settings&&typeof d.settings==="object"){settings={...settings,...d.settings};saveSettings()}
+    $("bkIn").value="";$("bkMsg").textContent=n+" items ingeladen."}catch(e){$("bkMsg").textContent="Inladen lukte maar deels: "+n+" items."}});
+
+/* ---------- start ---------- */
+S.ledger=lsGet("ledger",[]);S.positions=lsGet("positions",[]);S.trades=lsGet("trades",[]);settings={...settings,...lsGet("settings",{})};if(!settings.plan)settings.plan=[];
+render();const h0=location.hash.slice(1);go(PAGES.includes(h0)?h0:"overzicht",false);
+$("store").textContent="Opgeslagen op dit toestel.";
+$("store").textContent="Je gegevens staan op deze gsm. Maak geregeld een back-up via het blok hierboven.";
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
