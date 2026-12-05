@@ -87,6 +87,16 @@ h2{font:500 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 .bk{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:10px}
 .bk button{height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-weight:600}
 #bkIn{width:100%;margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--ink);font:14px/1.4 ui-monospace,monospace;resize:vertical}
+.years{display:flex;gap:8px;margin:4px 0 6px;overflow-x:auto}
+.years button,.chip{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--mute);font-weight:600;font-size:14px}
+.years button[aria-pressed=true]{background:var(--ink);color:#1a0f1f;border-color:var(--ink)}
+svg .hit{cursor:pointer}
+.detail{position:fixed;inset:0;background:var(--bg);z-index:4;display:none;flex-direction:column}
+.detail.open{display:flex}
+.dtop{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) max(4vw,14px) 8px;border-bottom:1px solid var(--line)}
+.dtop button{height:44px;padding:0 12px;border:0;border-radius:10px;background:var(--panel);font-weight:600}
+.dtop h2{margin:0;font-size:20px;text-transform:none}
+.dbody{flex:1;overflow-y:auto;padding:16px max(4vw,14px) calc(40px + env(safe-area-inset-bottom));max-width:980px;width:100%;margin:0 auto}
 .tap{cursor:pointer}.tap:hover,.tap:active{border-color:var(--dusk)}
 .ed{all:unset;cursor:pointer;display:block;min-width:0}.ed:focus-visible{outline:2px solid var(--rose)}
 .dot{width:10px;height:10px;border-radius:50%}
@@ -119,6 +129,7 @@ h2{font:500 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
     <p class="note" id="planNote"></p></div>
   <div class="card"><div class="hd"><h2>Jaaroverzicht <span id="yr"></span></h2>
     <div class="legend"><span><i style="background:var(--in)"></i>Inkomsten</span><span><i style="background:var(--rose)"></i>Uitgaven</span><span><i style="background:none;border:1.5px dashed var(--mute)"></i>Volgens plan</span></div></div>
+    <div class="years scroll" id="years" role="group" aria-label="Jaar kiezen"></div>
     <div class="fig"><svg id="yChart" role="img" aria-label="Inkomsten en uitgaven per maand"></svg></div>
     <div class="legend" id="yTot" style="margin-top:8px"></div><p class="note" id="yPlan"></p></div>
   <div class="card"><h2>Back-up</h2>
@@ -234,6 +245,12 @@ label input,label select{display:block;width:100%;margin-top:4px;height:46px;pad
   <form id="form" autocomplete="off"><h2 id="shH">Nieuw</h2><div id="fields"></div><p class="err" id="err" role="status"></p>
     <div class="acts"><button type="button" id="cancel">Annuleren</button><button class="go" type="submit">Opslaan</button></div></form>
 </div>
+<section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <div class="dtop"><button type="button" id="dBack" aria-label="Terug">‹ Terug</button><h2 id="dTitle">…</h2></div>
+  <div class="dbody"><div class="big num" id="dTot">€ 0,00</div>
+    <div class="card"><div class="fig" style="min-height:280px"><svg id="dChart" role="img" aria-label="Per categorie"></svg></div><p class="note" id="dNote"></p></div>
+    <div class="card"><div class="hd"><h2 id="dSub">Alle boekingen</h2><button type="button" class="chip" id="dAll">Toon alles</button></div><ul class="list" id="dList"></ul></div></div>
+</section>
 <div class="toast" id="toast"><span>Verwijderd</span><button id="undo">Ongedaan maken</button></div>
 
 <script>
@@ -280,7 +297,7 @@ function entryLi(e){return `<li><span class="dot" style="background:${COL[e.cat]
   <button class="x" data-del="ledger" data-id="${esc(e.id)}" aria-label="Verwijder">×</button></li>`}
 function render(){
   const m=ym(),mine=monthOf(m).sort((a,b)=>b.d.localeCompare(a.d)),y=cur.getFullYear();
-  $("mLabel").textContent=MN[cur.getMonth()]+" "+y;$("yr").textContent=y;
+  $("mLabel").textContent=MN[cur.getMonth()]+" "+y;$("yr").textContent=chartYear;
   const ins=mine.filter(e=>e.t==="in"),outs=mine.filter(e=>e.t==="out"),tin=sum(ins),tout=sum(outs),s=tin-tout;
   $("saldo").textContent=fmt(s);$("saldo").style.color=s<0?"var(--rose)":"var(--ink)";
   $("oIn").textContent=fmt(tin);$("oOut").textContent=fmt(tout);$("oFree").textContent=fmt(Math.max(0,s));
@@ -325,28 +342,59 @@ function render(){
     <span class="num ${t.res>=0?"pos":"neg"}">${t.res>=0?"+":"−"} ${fmt(Math.abs(t.res))}</span>
     <button class="x" data-del="trades" data-id="${esc(t.id)}" aria-label="Verwijder">×</button></li>`}).join("")
     :`<li style="display:block"><p class="empty">Nog geen trades. Oefen gerust eerst op een demorekening en log die hier.</p></li>`;
-  syncInputs();drawYear();drawCalc();
+  syncInputs();drawYear();drawCalc();drawDetail();
 }
 function syncInputs(){const a=document.activeElement,c=settings.calc;
   [["cStart",toInput(c.start)],["cMonth",toInput(c.month)],["cRate",String(c.rate).replace(".",",")],["cYears",c.years],["tPotIn",toInput(settings.pot)],["tMaxIn",String(settings.maxLoss).replace(".",",")]]
   .forEach(([id,v])=>{if(a!==$(id))$(id).value=v})}
 
 /* ---------- charts ---------- */
-const yS=$("yChart"),cS=$("cChart");
+const yS=$("yChart"),cS=$("cChart");let chartYear=new Date().getFullYear();
 function drawYear(){
-  const W=yS.clientWidth,H=yS.clientHeight;if(!W)return;const y=cur.getFullYear();
+  const W=yS.clientWidth,H=yS.clientHeight;if(!W)return;const y=chartYear;
   const data=MN.map((_,i)=>{const r=monthOf(y+"-"+pad(i+1));return[sum(r.filter(e=>e.t==="in")),sum(r.filter(e=>e.t==="out"))]});
   const P=settings.plan||[],pIn=sum(P.filter(x=>x.t==="in")),pOut=sum(P.filter(x=>x.t==="out"))+(settings.loanOn?settings.loan:0);
-  const mx=Math.max(1,pIn,pOut,...data.flat()),L=W<520?6:56,B=26,T=10,cw=(W-L-6)/12,bw=Math.max(3,cw*.32);let g="";
-  if(W>=520)for(let k=0;k<=3;k++){const yy=H-B-(H-B-T)*k/3;g+=`<line x1="${L}" x2="${W-6}" y1="${yy}" y2="${yy}" stroke="#3a2a42"/><text x="${L-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="#b9a9c4">${esc(eur0.format(mx*k/300))}</text>`}
-  data.forEach(([a,b],i)=>{const x=L+i*cw+cw/2,h1=(H-B-T)*a/mx,h2=(H-B-T)*b/mx,on=i===cur.getMonth();
+  const mx=Math.max(1,pIn,pOut,...data.flat()),L=W<520?4:56,B=26,T=10,cw=(W-L-4)/12,bw=Math.max(3,Math.min(18,cw*.25));let g="";
+  if(W>=520)for(let k=0;k<=3;k++){const yy=H-B-(H-B-T)*k/3;g+=`<line x1="${L}" x2="${W-4}" y1="${yy}" y2="${yy}" stroke="#3a2a42"/><text x="${L-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="#b9a9c4">${esc(eur0.format(mx*k/300))}</text>`}
+  const today0=new Date(),isNow=i=>y===today0.getFullYear()&&i===today0.getMonth();
+  data.forEach(([a,b],i)=>{const x=L+i*cw+cw/2,h1=(H-B-T)*a/mx,h2=(H-B-T)*b/mx,on=isNow(i);
     const g1=(H-B-T)*pIn/mx,g2=(H-B-T)*pOut/mx;
-    g+=`<rect x="${x-bw-1}" y="${H-B-g1}" width="${bw}" height="${g1}" rx="2" fill="none" stroke="#c6b3e0" stroke-dasharray="3 3" opacity=".8"/><rect x="${x+1}" y="${H-B-g2}" width="${bw}" height="${g2}" rx="2" fill="none" stroke="#ff8fa3" stroke-dasharray="3 3" opacity=".8"/>`;
-    g+=`<rect x="${x-bw-1}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="2" fill="#c6b3e0" opacity="${on?1:.7}"/><rect x="${x+1}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="2" fill="#ff8fa3" opacity="${on?1:.7}"/>
-    <text x="${x}" y="${H-8}" text-anchor="middle" font-size="12" fill="${on?"#fff":"#b9a9c4"}" font-weight="${on?600:400}">${W<520?MN[i][0].toUpperCase():MN[i].slice(0,3)}</text>`});
+    g+=`<rect x="${x-bw-1}" y="${H-B-g1}" width="${bw}" height="${g1}" rx="2" fill="none" stroke="#c6b3e0" stroke-dasharray="3 3" opacity=".7"/><rect x="${x+1}" y="${H-B-g2}" width="${bw}" height="${g2}" rx="2" fill="none" stroke="#ff8fa3" stroke-dasharray="3 3" opacity=".7"/>`;
+    g+=`<rect x="${x-bw-1}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="2" fill="#c6b3e0" opacity="${on?1:.75}"/><rect x="${x+1}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="2" fill="#ff8fa3" opacity="${on?1:.75}"/>
+    <text x="${x}" y="${H-8}" text-anchor="middle" font-size="12" fill="${on?"#fff":"#b9a9c4"}" font-weight="${on?600:400}">${W<520?MN[i][0].toUpperCase():MN[i].slice(0,3)}</text>`;
+    g+=`<rect class="hit" data-mi="${i}" data-t="in" x="${x-cw/2}" y="${T}" width="${cw/2}" height="${H-T}" fill="transparent"><title>Inkomsten ${MN[i]}</title></rect><rect class="hit" data-mi="${i}" data-t="out" x="${x}" y="${T}" width="${cw/2}" height="${H-T}" fill="transparent"><title>Uitgaven ${MN[i]}</title></rect>`});
   yS.innerHTML=g;const ti=sum(data,d=>d[0]),to=sum(data,d=>d[1]);
-  $("yPlan").textContent="Gevulde balken zijn wat je echt hebt geboekt; de stippellijnen tonen je maandplan: "+eur0.format(pIn/100)+" in en "+eur0.format(pOut/100)+" uit"+(settings.loanOn?" (met huislening)":"")+", dus "+eur0.format((pIn-pOut)/100)+" over per maand.";
-  $("yTot").innerHTML=`<span>Inkomsten: <b class="num" style="color:#fff">${esc(fmt(ti))}</b></span><span>Uitgaven: <b class="num" style="color:#fff">${esc(fmt(to))}</b></span><span>Gespaard: <b class="num" style="color:#fff">${esc(fmt(ti-to))}</b></span>`;
+  $("yPlan").textContent="Gevulde balken zijn wat je echt hebt geboekt; de stippellijnen tonen je maandplan: "+eur0.format(pIn/100)+" in en "+eur0.format(pOut/100)+" uit"+(settings.loanOn?" (met huislening)":"")+", dus "+eur0.format((pIn-pOut)/100)+" over per maand. Tik op een balk voor de details van die maand.";
+  $("yTot").innerHTML=`<span>Inkomsten ${y}: <b class="num" style="color:#fff">${esc(fmt(ti))}</b></span><span>Uitgaven ${y}: <b class="num" style="color:#fff">${esc(fmt(to))}</b></span><span>Gespaard: <b class="num" style="color:#fff">${esc(fmt(ti-to))}</b></span>`;
+  $("years").innerHTML=yearsList().map(v=>`<button type="button" data-year="${v}" aria-pressed="${v===y}">${v}</button>`).join("");
+}
+function yearsList(){const s=new Set([2026,2027,2028,2029,2030,new Date().getFullYear(),chartYear]);S.ledger.forEach(e=>{const v=+String(e.d).slice(0,4);if(v>2000&&v<2100)s.add(v)});return[...s].sort((a,b)=>a-b)}
+
+/* ---------- maanddetail ---------- */
+let det=null;
+function openDetail(mi,t){det={y:chartYear,mi,t,cat:null};$("detail").classList.add("open");drawDetail();setTimeout(()=>$("dBack").focus(),30)}
+function closeDetail(){det=null;$("detail").classList.remove("open")}
+function drawDetail(){if(!det)return;
+  const k=det.y+"-"+pad(det.mi+1),rows=monthOf(k).filter(e=>e.t===det.t),cats=det.t==="in"?IN:OUT;
+  const B0=det.t==="out"?settings.budgets||{}:{},extra=[...new Set(rows.map(e=>e.cat))].filter(c=>!cats.includes(c)),all=cats.concat(extra),by=all.map(c=>[c,sum(rows.filter(e=>e.cat===c))]).filter(x=>x[1]||B0[x[0]]||det.cat===x[0]);
+  const tot=sum(rows);$("dTitle").textContent=(det.t==="in"?"Inkomsten ":"Uitgaven ")+MN[det.mi]+" "+det.y;
+  $("dTot").textContent=fmt(tot);$("dTot").style.color=det.t==="in"?"var(--in)":"var(--rose)";
+  const B=det.t==="out"?settings.budgets||{}:{};
+  $("dNote").textContent=det.t==="out"&&Object.keys(B).length?"Stippellijn = je budget per categorie. Tik op een balk om alleen die boekingen te zien.":"Tik op een balk om alleen die boekingen te zien.";
+  const s=$("dChart"),W=s.clientWidth,H=s.clientHeight;
+  if(W&&!by.length)s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="#b9a9c4">Nog niets geboekt in deze maand</text>`;
+  else if(W){const mx=Math.max(1,...by.map(x=>Math.max(x[1],B[x[0]]||0))),Lb=46,T=24,n=by.length,cw=W/n,bw=Math.min(44,cw*.6);let g="";
+    by.forEach(([c,v],i)=>{const x=cw*i+cw/2,h=(H-Lb-T)*v/mx,sel=det.cat===c,dim=det.cat&&!sel,b=B[c]||0;
+      if(b){const yb=H-Lb-(H-Lb-T)*b/mx;g+=`<line x1="${x-bw/2-4}" x2="${x+bw/2+4}" y1="${yb}" y2="${yb}" stroke="#fff" stroke-dasharray="3 3" opacity=".8"/>`}
+      g+=`<rect x="${x-bw/2}" y="${H-Lb-h}" width="${bw}" height="${Math.max(h,v?2:0)}" rx="4" fill="${COL[c]||"#8f7aa8"}" opacity="${dim?.35:1}"/>`;
+      if(v)g+=`<text x="${x}" y="${H-Lb-h-6}" text-anchor="middle" font-size="11" fill="#fff">${esc(eur0.format(v/100))}</text>`;
+      const SH={Nutsvoorzieningen:"Nuts",Abonnementen:"Abo's","Andere uitgaven":"Andere","Loon Advipro":"Loon","Andere inkomsten":"Andere","Vrije tijd":"Vrije tijd"},lab=cw<90?(SH[c]||(c.length>9?c.slice(0,8)+"…":c)):c;
+      g+=`<text x="${x}" y="${H-Lb+16}" text-anchor="middle" font-size="11" fill="${sel?"#fff":"#b9a9c4"}" font-weight="${sel?600:400}">${esc(lab)}</text>`;
+      g+=`<rect class="hit" data-cat="${esc(c)}" x="${cw*i}" y="0" width="${cw}" height="${H}" fill="transparent"><title>${esc(c)}</title></rect>`});
+    s.innerHTML=g}
+  const list=rows.filter(e=>!det.cat||e.cat===det.cat).sort((a,b)=>b.d.localeCompare(a.d));
+  $("dSub").textContent=det.cat?det.cat+" · "+fmt(sum(list)):"Alle boekingen";
+  $("dList").innerHTML=list.length?list.map(entryLi).join(""):`<li style="display:block"><p class="empty">Geen boekingen${det.cat?" voor "+esc(det.cat):""} in ${MN[det.mi]}.</p></li>`;
 }
 function calcSeries(){const c=settings.calc,r=c.rate/100/12,yrs=Math.max(1,Math.min(60,Math.round(c.years)||1));let v=c.start/100,paid=c.start/100;const out=[[0,v,paid]];
   for(let m=1;m<=yrs*12;m++){v=v*(1+r)+c.month/100;paid+=c.month/100;if(m%12===0)out.push([m/12,v,paid])}return out}
@@ -361,7 +409,7 @@ function drawCalc(){
   const step=n>20?10:n>10?5:2;ser.forEach((p,i)=>{if(i%step===0||i===n)g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle" font-size="12" fill="#b9a9c4">${p[0]}j</text>`});
   cS.innerHTML=g;
 }
-const ro=new ResizeObserver(()=>{drawYear();drawCalc()});ro.observe(yS);ro.observe(cS);
+const ro=new ResizeObserver(()=>{drawYear();drawCalc();drawDetail()});ro.observe(yS);ro.observe(cS);ro.observe($("dChart"));
 
 /* ---------- pager ---------- */
 const pager=$("pager");
@@ -371,7 +419,7 @@ function setTab(p){page=p;document.querySelectorAll(".tabs button").forEach(b=>b
 function go(p,smooth=true){const el=$("p-"+p);if(!el)return;pager.scrollTo({left:el.offsetLeft,behavior:smooth?"smooth":"auto"});setTab(p)}
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 let st;pager.addEventListener("scroll",()=>{clearTimeout(st);st=setTimeout(()=>{const i=Math.round(pager.scrollLeft/pager.clientWidth);if(PAGES[i]&&PAGES[i]!==page)setTab(PAGES[i])},80)});
-document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet();const g=e.target.closest&&e.target.closest("[data-goto]");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();go(g.dataset.goto);return}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||$("sheet").classList.contains("open"))return;
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if($("sheet").classList.contains("open"))closeSheet();else closeDetail()}const g=e.target.closest&&e.target.closest("[data-goto]");if(g&&(e.key==="Enter"||e.key===" ")){e.preventDefault();go(g.dataset.goto);return}if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)||$("sheet").classList.contains("open"))return;
   const i=PAGES.indexOf(page);if(e.key==="ArrowRight"&&i<3)go(PAGES[i+1]);if(e.key==="ArrowLeft"&&i>0)go(PAGES[i-1])});
 window.addEventListener("hashchange",()=>{const h=location.hash.slice(1);if(PAGES.includes(h)&&h!==page)go(h)});
 document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{sub=b.dataset.sub;
@@ -445,6 +493,11 @@ $("form").addEventListener("submit",async ev=>{
 /* ---------- inline edits, delete, undo ---------- */
 let last=null,toastT;
 document.addEventListener("click",async e=>{const g=e.target.closest("[data-goto]");if(g){go(g.dataset.goto);return}
+  const yb=e.target.closest("[data-year]");if(yb){chartYear=+yb.dataset.year;render();return}
+  const hb=e.target.closest("[data-mi]");if(hb){openDetail(+hb.dataset.mi,hb.dataset.t);return}
+  const cb=e.target.closest("[data-cat]");if(cb&&det){det.cat=det.cat===cb.dataset.cat?null:cb.dataset.cat;drawDetail();return}
+  if(e.target.id==="dAll"&&det){det.cat=null;drawDetail();return}
+  if(e.target.id==="dBack"){closeDetail();return}
   const ed=e.target.closest("[data-edit]");if(ed){const o=S.ledger.find(x=>x.id===ed.dataset.edit);if(o)openSheet(o);return}
   const b=e.target.closest("[data-del]");if(!b)return;
   const c=b.dataset.del,o=S[c].find(x=>x.id===b.dataset.id);if(!o)return;
