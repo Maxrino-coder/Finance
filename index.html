@@ -573,8 +573,10 @@ $("bkLoad").addEventListener("click",async()=>{let d;try{d=JSON.parse($("bkIn").
 S.ledger=lsGet("ledger",[]);S.positions=lsGet("positions",[]);S.trades=lsGet("trades",[]);settings={...settings,...lsGet("settings",{})};
 render();const h0=location.hash.slice(1);go(PAGES.includes(h0)?h0:"overzicht",false);
 $("store").textContent="Opgeslagen op dit toestel.";
-$("store").textContent="Je gegevens staan op deze gsm. Maak geregeld een back-up via het blok hierboven.";
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+$("store").textContent="Versie 7 · Je gegevens staan op deze gsm. Maak geregeld een back-up via het blok hierboven.";
+if("serviceWorker" in navigator){const had=!!navigator.serviceWorker.controller;let rl=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!rl){rl=true;location.reload()}});
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update().catch(()=>{});document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")r.update().catch(()=>{})})}).catch(()=>{})}
 }
 </script>
 </body>
