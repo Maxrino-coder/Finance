@@ -79,6 +79,12 @@ h2{font:500 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 .fig{position:relative;min-height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto 44px;gap:12px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.expect{margin:6px 0 0;color:var(--mute);font-size:15px}.expect b{color:var(--ink);font-weight:600}
+.ph{font:600 13px/1 Inter,sans-serif;color:var(--mute);margin:14px 0 2px;text-transform:uppercase;letter-spacing:.04em}
+.prg{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.prg small{color:var(--mute);font-size:13px}.prg .v{text-align:right;white-space:nowrap;font-size:15px}.prg .v b{font-weight:600}
+.prg .bar{grid-column:1/-1;margin-top:6px;height:8px}.prg .bar i{opacity:.95}
+.tagx{display:inline-block;margin-left:6px;font-size:12px;padding:1px 7px;border-radius:999px;background:#3a2a42;color:var(--mute)}
 .prow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:8px 0;border-top:1px solid var(--line)}
 .prow small{grid-column:1;color:var(--mute);font-size:13px}.prow .num{grid-row:1/3;grid-column:2;align-self:center}
 .ptot{font-weight:600}.pres{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:12px}
@@ -116,18 +122,20 @@ svg .hit{cursor:pointer}
 <main class="pager" id="pager">
 
 <section class="page" id="p-overzicht" aria-label="Overzicht"><div class="in">
-  <span class="lab">Saldo deze maand</span>
+  <span class="lab">Saldo tot nu toe · <span id="mWhen"></span></span>
   <div class="big num" id="saldo">€ 0,00</div>
+  <p class="expect" id="expect"></p>
   <div class="pair">
-    <div class="tap" data-goto="inkomsten" role="button" tabindex="0"><span class="lab">Inkomsten ›</span><b class="num" id="oIn" style="color:var(--in)">€ 0,00</b></div>
-    <div class="tap" data-goto="uitgaven" role="button" tabindex="0"><span class="lab">Uitgaven ›</span><b class="num" id="oOut" style="color:var(--rose)">€ 0,00</b></div>
-    <div class="tap" data-goto="beleggen" role="button" tabindex="0"><span class="lab">Vrij om te beleggen ›</span><b class="num" id="oFree">€ 0,00</b></div>
+    <div class="tap" data-goto="inkomsten" role="button" tabindex="0"><span class="lab">Al ontvangen ›</span><b class="num" id="oIn" style="color:var(--in)">€ 0,00</b></div>
+    <div class="tap" data-goto="uitgaven" role="button" tabindex="0"><span class="lab">Al uitgegeven ›</span><b class="num" id="oOut" style="color:var(--rose)">€ 0,00</b></div>
+    <div class="tap" data-goto="beleggen" role="button" tabindex="0"><span class="lab">Verwacht vrij om te beleggen ›</span><b class="num" id="oFree">€ 0,00</b></div>
   </div>
-  <div class="card"><div class="hd"><h2>Maandplan</h2>
+  <div class="card"><div class="hd"><h2>Gepland en al gedaan</h2>
     <label class="sw"><input type="checkbox" id="loanOn"> Met huislening (<span id="loanAmt" class="num"></span>)</label></div>
-    <div id="plan"></div>
-    <div class="pres"><div><span class="lab">Plan over per maand</span><b class="num" id="planLeft">€ 0</b></div>
-      <div><span class="lab">Uitgegeven deze maand</span><b class="num" id="planReal">€ 0</b></div></div>
+    <div class="pres" style="margin:0 0 10px"><div><span class="lab">Nog te besteden</span><b class="num" id="planLeft">€ 0</b><small class="lab" id="planLeftS"></small></div>
+      <div><span class="lab">Nog te ontvangen</span><b class="num" id="planIn" style="color:var(--in)">€ 0</b><small class="lab" id="planInS"></small></div></div>
+    <h3 class="ph">Inkomsten</h3><div id="planI"></div>
+    <h3 class="ph">Uitgaven</h3><div id="planO"></div>
     <p class="note" id="planNote"></p></div>
   <div class="card"><div class="hd"><h2>Jaaroverzicht <span id="yr"></span></h2>
     <div class="legend"><span><i style="background:var(--in)"></i>Inkomsten</span><span><i style="background:var(--rose)"></i>Uitgaven</span><span><i style="background:none;border:1.5px dashed var(--mute)"></i>Volgens plan</span></div></div>
@@ -158,6 +166,8 @@ svg .hit{cursor:pointer}
     <div><span class="lab">Totaal dit jaar</span><b class="num" id="iYear">€ 0,00</b></div>
     <div><span class="lab">Spaarquote deze maand</span><b class="num" id="iRate">–</b></div>
   </div>
+  <div class="card"><div class="hd"><h2>Verwacht per maand</h2><span class="lab">Bedrag</span></div><div id="iPlan"></div>
+    <p class="note">Wat je elke maand verwacht te ontvangen. Dit voedt je plan op Overzicht.</p></div>
   <div class="card"><h2>Boekingen</h2><ul class="list" id="iList"></ul></div>
 </div></section>
 
@@ -279,10 +289,12 @@ const dmy=d=>String(d).split("-").reverse().join("/");
 /* ---------- state + storage ---------- */
 const S={ledger:[],positions:[],trades:[]};
 let settings={budgets:{Eten:60000,"Vrije tijd":32000,Nutsvoorzieningen:15000},pot:10000,maxLoss:2,calc:{start:50000,month:10000,rate:6,years:20},
-  plan:[{l:"Loon Normec Advipro",t:"in",a:224000},{l:"Maaltijdcheques",t:"in",a:20000},
-    {l:"Eten",s:"€ 120 per week × 4",t:"out",a:48000},{l:"Takeaway op vrijdag",s:"€ 30 per week × 4",t:"out",a:12000},
-    {l:"Vrije tijd en shopping",s:"€ 50 à 80 per weekend × 4",t:"out",a:32000,lo:20000},{l:"Nutsvoorzieningen",s:"gas, elektriciteit, water",t:"out",a:15000}],
+  planIn:{"Loon Advipro":224000,"Andere inkomsten":20000},
   loan:110000,loanOn:false};
+const NOTES={"Loon Advipro":"netto, Normec Advipro","Andere inkomsten":"maaltijdcheques",Eten:"€ 120 boodschappen + € 30 takeaway per week","Vrije tijd":"€ 50 à 80 per weekend",Nutsvoorzieningen:"gas, elektriciteit, water"};
+function planOf(){const inc={...(settings.planIn||{})},out={...(settings.budgets||{})};
+  if(settings.loanOn)out.Wonen=Math.max(out.Wonen||0,settings.loan);else if(out.Wonen===settings.loan)delete out.Wonen;
+  return{inc,out,inTot:Object.values(inc).reduce((s,v)=>s+(+v||0),0),outTot:Object.values(out).reduce((s,v)=>s+(+v||0),0)}}
 let db=null,page="overzicht",sub="port",cur=new Date();cur=new Date(cur.getFullYear(),cur.getMonth(),1);
 const ym=()=>cur.getFullYear()+"-"+pad(cur.getMonth()+1);
 const lsGet=(k,d)=>{try{const v=localStorage.getItem("fin2-"+k);return v?JSON.parse(v):d}catch(e){return d}};
@@ -305,15 +317,27 @@ function render(){
   const ins=mine.filter(e=>e.t==="in"),outs=mine.filter(e=>e.t==="out"),tin=sum(ins),tout=sum(outs),s=tin-tout;
   $("saldo").textContent=fmt(s);$("saldo").style.color=s<0?"var(--rose)":"var(--ink)";
   $("oIn").textContent=fmt(tin);$("oOut").textContent=fmt(tout);$("oFree").textContent=fmt(Math.max(0,s));
-  /* maandplan */
-  {const P=settings.plan||[],pi=sum(P.filter(x=>x.t==="in")),po=sum(P.filter(x=>x.t==="out"))+(settings.loanOn?settings.loan:0),left=pi-po;
-  const line=x=>`<div class="prow"><span>${esc(x.l)}</span>${x.s?`<small>${esc(x.s)}</small>`:""}<span class="num" style="color:${x.t==="in"?"var(--in)":"var(--rose)"}">${x.t==="in"?"+":"−"} ${esc(x.lo?eur0.format(x.lo/100)+" à "+eur0.format(x.a/100):eur0.format(x.a/100))}</span></div>`;
-  const outs2=P.filter(x=>x.t==="out").concat(settings.loanOn?[{l:"Lening huis",s:"vanaf je aankoop",t:"out",a:settings.loan}]:[]);
-  $("plan").innerHTML=P.filter(x=>x.t==="in").map(line).join("")+`<div class="prow ptot"><span>Inkomsten</span><span class="num" style="color:var(--in)">${esc(eur0.format(pi/100))}</span></div>`
-    +outs2.map(line).join("")+`<div class="prow ptot"><span>Uitgaven (maximum)</span><span class="num" style="color:var(--rose)">${esc(eur0.format(po/100))}</span></div>`;
-  $("planLeft").textContent=eur0.format(left/100);$("planLeft").className="num "+(left<0?"neg":"pos");
-  $("planReal").innerHTML=esc(fmt(tout))+`<small class="lab" style="display:block;font:14px Inter,sans-serif">van ${esc(eur0.format(po/100))} gepland</small>`;$("loanAmt").textContent=eur0.format(settings.loan/100);$("loanOn").checked=!!settings.loanOn;
-  $("planNote").textContent="Een maand telt gemiddeld 4,3 weken, dus reken op iets meer voor eten. Je maaltijdcheques (€ 200) gaan enkel naar eten, dus uit eigen zak betaal je voor eten ongeveer "+eur0.format((48000+12000-20000)/100)+"."+(settings.loanOn?"":" Zet de huislening aan om te zien wat er dan overblijft.")}
+  /* gepland en al gedaan */
+  {const PL=planOf();$("mWhen").textContent=MN[cur.getMonth()]+" "+y;
+  const row=(c,done,planned,t,note)=>{const over=t==="out"&&planned&&done>planned,pct=planned?Math.min(100,done/planned*100):(done?100:0);
+    const col=t==="in"?"var(--in)":over?"var(--rose)":(COL[c]||"#8f7aa8");
+    return `<div class="prg"><span>${esc(c)}${!planned&&done?`<span class="tagx">niet gepland</span>`:""}</span>
+      <span class="v num"><b>${esc(eur0.format(done/100))}</b> <span class="lab">van ${esc(eur0.format(planned/100))}</span></span>
+      ${note?`<small>${esc(note)}</small>`:""}${planned?`<small class="v ${over?"neg":""}">${over?"€ "+esc(String(Math.round((done-planned)/100)))+" erover":t==="in"?(done>=planned?"ontvangen":"nog "+esc(eur0.format((planned-done)/100))):done>=planned?"op budget":"nog "+esc(eur0.format((planned-done)/100))}</small>`:""}
+      <div class="bar"><i style="width:${pct}%;background:${col}"></i></div></div>`};
+  const byIn=c=>sum(ins.filter(e=>e.cat===c)),byOut=c=>sum(outs.filter(e=>e.cat===c));
+  const iCats=IN.filter(c=>PL.inc[c]||byIn(c)).concat([...new Set(ins.map(e=>e.cat))].filter(c=>!IN.includes(c)));
+  const oCats=OUT.filter(c=>PL.out[c]||byOut(c)).concat([...new Set(outs.map(e=>e.cat))].filter(c=>!OUT.includes(c)));
+  $("planI").innerHTML=iCats.map(c=>row(c,byIn(c),PL.inc[c]||0,"in",NOTES[c])).join("")||`<p class="empty">Nog geen verwachte inkomsten. Vul ze in op het tabblad Inkomsten.</p>`;
+  $("planO").innerHTML=oCats.map(c=>row(c,byOut(c),PL.out[c]||0,"out",c==="Wonen"&&settings.loanOn?"lening huis":NOTES[c])).join("")||`<p class="empty">Nog geen budgetten. Vul ze in op het tabblad Uitgaven.</p>`;
+  const toSpend=sum(oCats,c=>Math.max(0,(PL.out[c]||0)-byOut(c))),toGet=sum(iCats,c=>Math.max(0,(PL.inc[c]||0)-byIn(c)));
+  const expIn=sum(iCats,c=>Math.max(PL.inc[c]||0,byIn(c))),expOut=sum(oCats,c=>Math.max(PL.out[c]||0,byOut(c))),expLeft=expIn-expOut;
+  $("planLeft").textContent=eur0.format(toSpend/100);$("planLeftS").textContent="van "+eur0.format(PL.outTot/100)+" gepland";
+  $("planIn").textContent=eur0.format(toGet/100);$("planInS").textContent="van "+eur0.format(PL.inTot/100)+" verwacht";
+  $("expect").innerHTML=`Verwacht op het einde van de maand: <b class="num ${expLeft<0?"neg":""}">${esc(eur0.format(expLeft/100))}</b> over`;
+  $("oFree").textContent=eur0.format(Math.max(0,expLeft)/100);
+  $("loanAmt").textContent=eur0.format(settings.loan/100);$("loanOn").checked=!!settings.loanOn;
+  $("planNote").textContent="Links wat al geboekt is, rechts wat je gepland hebt. Plannen pas je aan via de budgetten (Uitgaven) en de verwachte bedragen (Inkomsten). Een maand telt gemiddeld 4,3 weken; je maaltijdcheques gaan enkel naar eten."}
   /* uitgaven */
   $("uTot").textContent=fmt(tout);
   const by=OUT.map(c=>[c,sum(outs.filter(e=>e.cat===c))]),mx=Math.max(1,...by.map(x=>Math.max(x[1],settings.budgets[x[0]]||0)));
@@ -324,6 +348,7 @@ function render(){
   $("uList").innerHTML=outs.length?outs.map(entryLi).join(""):`<li style="display:block"><p class="empty">Nog geen uitgaven in ${MN[cur.getMonth()]}. Tik op + om er een toe te voegen.</p></li>`;
   /* inkomsten */
   $("iTot").textContent=fmt(tin);
+  $("iPlan").innerHTML=IN.map(c=>{const v=(settings.planIn||{})[c]||0;return `<div class="crow"><span>${c}<small class="lab" style="display:block">${esc(NOTES[c]||"")}</small></span><span class="num">${fmt(sum(ins.filter(e=>e.cat===c)))}</span><input class="bud num" data-pin="${c}" inputmode="decimal" aria-label="Verwacht ${c}" placeholder="verwacht" value="${v?toInput(v):""}"></div>`}).join("");
   const yIns=S.ledger.filter(e=>e.t==="in"&&e.d.slice(0,4)===String(y)),months=new Set(yIns.map(e=>e.d.slice(0,7))).size;
   $("iYear").textContent=fmt(sum(yIns));$("iAvg").textContent=fmt(months?Math.round(sum(yIns)/months):0);
   $("iRate").textContent=tin?Math.round(s/tin*100)+" %":"–";
@@ -357,7 +382,7 @@ const yS=$("yChart"),cS=$("cChart");let chartYear=new Date().getFullYear();
 function drawYear(){
   const W=yS.clientWidth,H=yS.clientHeight;if(!W)return;const y=chartYear;
   const data=MN.map((_,i)=>{const r=monthOf(y+"-"+pad(i+1));return[sum(r.filter(e=>e.t==="in")),sum(r.filter(e=>e.t==="out"))]});
-  const P=settings.plan||[],pIn=sum(P.filter(x=>x.t==="in")),pOut=sum(P.filter(x=>x.t==="out"))+(settings.loanOn?settings.loan:0);
+  const PL=planOf(),pIn=PL.inTot,pOut=PL.outTot;
   const mx=Math.max(1,pIn,pOut,...data.flat()),L=W<520?4:56,B=26,T=10,cw=(W-L-4)/12,bw=Math.max(3,Math.min(18,cw*.25));let g="";
   if(W>=520)for(let k=0;k<=3;k++){const yy=H-B-(H-B-T)*k/3;g+=`<line x1="${L}" x2="${W-4}" y1="${yy}" y2="${yy}" stroke="#3a2a42"/><text x="${L-8}" y="${yy+4}" text-anchor="end" font-size="12" fill="#b9a9c4">${esc(eur0.format(mx*k/300))}</text>`}
   const today0=new Date(),isNow=i=>y===today0.getFullYear()&&i===today0.getMonth();
@@ -514,7 +539,8 @@ document.addEventListener("click",async e=>{const g=e.target.closest("[data-goto
 $("undo").addEventListener("click",async()=>{if(last){await put(last.c,last.o);last=null}$("toast").style.display="none"});
 document.addEventListener("change",async e=>{const t=e.target;
   if(t.id==="loanOn"){settings.loanOn=t.checked;const b={...settings.budgets};if(t.checked)b.Wonen=settings.loan;else delete b.Wonen;settings.budgets=b;saveSettings();return}
-  if(t.dataset.bud){const v=t.value.trim()?parseEur(t.value):0;if(v>=0){settings.budgets={...settings.budgets,[t.dataset.bud]:v};saveSettings()}}
+  if(t.dataset.pin){const v=t.value.trim()?parseEur(t.value):0;if(v>=0){settings.planIn={...(settings.planIn||{}),[t.dataset.pin]:v};saveSettings()}}
+  else if(t.dataset.bud){const v=t.value.trim()?parseEur(t.value):0;if(v>=0){settings.budgets={...settings.budgets,[t.dataset.bud]:v};saveSettings()}}
   else if(t.dataset.val){const p=S.positions.find(x=>x.id===t.dataset.val),v=parseEur(t.value);if(p&&v>=0)await put("positions",{...p,waarde:v,upd:today()}).catch(()=>{})}
   else if(["cStart","cMonth","cRate","cYears","tPotIn","tMaxIn"].includes(t.id)){
     const c={...settings.calc},n=s=>parseFloat(String(s).replace(",","."));
@@ -544,7 +570,7 @@ $("bkLoad").addEventListener("click",async()=>{let d;try{d=JSON.parse($("bkIn").
     $("bkIn").value="";$("bkMsg").textContent=n+" items ingeladen."}catch(e){$("bkMsg").textContent="Inladen lukte maar deels: "+n+" items."}});
 
 /* ---------- start ---------- */
-S.ledger=lsGet("ledger",[]);S.positions=lsGet("positions",[]);S.trades=lsGet("trades",[]);settings={...settings,...lsGet("settings",{})};if(!settings.plan)settings.plan=[];
+S.ledger=lsGet("ledger",[]);S.positions=lsGet("positions",[]);S.trades=lsGet("trades",[]);settings={...settings,...lsGet("settings",{})};
 render();const h0=location.hash.slice(1);go(PAGES.includes(h0)?h0:"overzicht",false);
 $("store").textContent="Opgeslagen op dit toestel.";
 $("store").textContent="Je gegevens staan op deze gsm. Maak geregeld een back-up via het blok hierboven.";
