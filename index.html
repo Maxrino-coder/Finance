@@ -416,13 +416,13 @@ function drawDetail(){if(!det)return;
   $("dNote").textContent=det.t==="out"&&Object.keys(B).length?"Stippellijn = je budget per categorie. Tik op een balk om alleen die boekingen te zien.":"Tik op een balk om alleen die boekingen te zien.";
   const s=$("dChart"),W=s.clientWidth,H=s.clientHeight;
   if(W&&!by.length){$("dHits").innerHTML="";s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="#b9a9c4">Nog niets geboekt in deze maand</text>`}
-  else if(W){const mx=Math.max(1,...by.map(x=>Math.max(x[1],B[x[0]]||0))),Lb=46,T=24,n=by.length,cw=W/n,bw=Math.min(44,cw*.6);let g="";
+  else if(W){const mx=Math.max(1,...by.map(x=>Math.max(x[1],B[x[0]]||0))),Lb=50,T=24,n=by.length,cw=W/n,bw=Math.min(34,cw*.42);let g="";
     by.forEach(([c,v],i)=>{const x=cw*i+cw/2,h=(H-Lb-T)*v/mx,sel=det.cat===c,dim=det.cat&&!sel,b=B[c]||0;
       if(b){const yb=H-Lb-(H-Lb-T)*b/mx;g+=`<line x1="${x-bw/2-4}" x2="${x+bw/2+4}" y1="${yb}" y2="${yb}" stroke="#fff" stroke-dasharray="3 3" opacity=".8"/>`}
       g+=`<rect x="${x-bw/2}" y="${H-Lb-h}" width="${bw}" height="${Math.max(h,v?2:0)}" rx="4" fill="${COL[c]||"#8f7aa8"}" opacity="${dim?.35:1}"/>`;
       if(v)g+=`<text x="${x}" y="${H-Lb-h-6}" text-anchor="middle" font-size="11" fill="#fff">${esc(eur0.format(v/100))}</text>`;
-      const SH={Nutsvoorzieningen:"Nuts",Abonnementen:"Abo's","Andere uitgaven":"Andere","Loon Advipro":"Loon","Andere inkomsten":"Andere","Vrije tijd":"Vrije tijd"},lab=cw<90?(SH[c]||(c.length>9?c.slice(0,8)+"…":c)):c;
-      g+=`<text x="${x}" y="${H-Lb+16}" text-anchor="middle" font-size="11" fill="${sel?"#fff":"#b9a9c4"}" font-weight="${sel?600:400}">${esc(lab)}</text>`;
+      const SPLIT={Nutsvoorzieningen:["Nutsvoor-","zieningen"],Abonnementen:["Abonne-","menten"]},ln=cw<110?(SPLIT[c]||(c.includes(" ")?[c.slice(0,c.indexOf(" ")),c.slice(c.indexOf(" ")+1)]:[c])):[c];
+      ln.forEach((t,j)=>{g+=`<text x="${x}" y="${H-Lb+16+j*14}" text-anchor="middle" font-size="11" fill="${sel?"#fff":"#d6c9de"}" font-weight="${sel?600:500}">${esc(t)}</text>`});
       });
     s.innerHTML=g;$("dHits").innerHTML=by.map(([c],i)=>`<button type="button" class="mhit" data-cat="${esc(c)}" style="left:${cw*i}px;width:${cw}px" aria-label="${esc(c)}"></button>`).join("")}
   const list=rows.filter(e=>!det.cat||e.cat===det.cat).sort((a,b)=>b.d.localeCompare(a.d));
