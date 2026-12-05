@@ -115,6 +115,16 @@ svg .hit{cursor:pointer}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:middle}
 .hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.srow{padding:12px 0 8px;border-top:1px solid var(--line)}
+.stop{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.sname{font-weight:500}.sval{font-size:15px}.sval b{font-weight:600}
+.slider{position:relative;height:44px;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+.strack{position:absolute;left:12px;right:12px;top:18px;height:8px;border-radius:6px;background:var(--line)}
+.sfill{position:absolute;left:0;top:0;bottom:0;border-radius:6px}
+.sbud{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;background:#fff;border-radius:2px}
+.sthumb{position:absolute;top:10px;width:24px;height:24px;margin-left:0;border-radius:50%;background:#fff;border:4px solid;box-shadow:0 2px 8px #0008;transform:translateX(0);pointer-events:none}
+.slider:focus-visible .sthumb{outline:2px solid var(--rose);outline-offset:2px}
+.sbot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.blab{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}.blab .bud{width:5.5em;margin:0}
 .crow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:15px}
 .crow .bar{grid-column:1/-1;grid-row:2}
 .bud{width:6.5em;height:36px;padding:0 8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;text-align:right}
@@ -153,8 +163,8 @@ svg .hit{cursor:pointer}
 <section class="page" id="p-uitgaven" aria-label="Uitgaven"><div class="in">
   <span class="lab">Uitgaven deze maand</span>
   <div class="big num" id="uTot" style="color:var(--rose)">€ 0,00</div>
-  <div class="card"><div class="hd"><h2>Per categorie</h2><span class="lab">Budget per maand</span></div><div id="uCats"></div>
-  <p class="note">Vul een budget in; de balk kleurt rood als je erover gaat.</p></div>
+  <div class="card"><div class="hd"><h2>Per categorie</h2><span class="lab">Schuif om aan te passen</span></div><div id="uCats"></div>
+  <p class="note">Sleep het bolletje naar links of rechts: het bedrag van deze maand wordt meteen bewaard. Het witte streepje is je budget; vul het budget rechts in. Boekingen die je met de + hebt ingevoerd blijven staan, dus lager dan die kan het bolletje niet.</p></div>
   <div class="card"><h2>Boekingen</h2><ul class="list" id="uList"></ul></div>
 </div></section>
 
@@ -340,11 +350,12 @@ function render(){
   $("planNote").textContent="Links wat al geboekt is, rechts wat je gepland hebt. Plannen pas je aan via de budgetten (Uitgaven) en de verwachte bedragen (Inkomsten). Een maand telt gemiddeld 4,3 weken; je maaltijdcheques gaan enkel naar eten."}
   /* uitgaven */
   $("uTot").textContent=fmt(tout);
-  const by=OUT.map(c=>[c,sum(outs.filter(e=>e.cat===c))]),mx=Math.max(1,...by.map(x=>Math.max(x[1],settings.budgets[x[0]]||0)));
-  $("uCats").innerHTML=by.map(([c,v])=>{const b=settings.budgets[c]||0,over=b&&v>b;
-    return `<div class="crow"><span>${c}</span>
-    <div class="bar"><i style="width:${v/mx*100}%;background:${over?"var(--rose)":COL[c]}"></i>${b?`<b style="position:absolute;top:0;bottom:0;left:${b/mx*100}%;width:2px;background:#fff"></b>`:""}</div>
-    <span class="num${over?" neg":""}">${fmt(v)}</span><input class="bud num" data-bud="${c}" inputmode="decimal" aria-label="Budget ${c}" placeholder="budget" value="${b?toInput(b):""}"></div>`}).join("");
+  if(!drag)$("uCats").innerHTML=OUT.map(c=>{const v=sum(outs.filter(e=>e.cat===c)),b=settings.budgets[c]||0,mx=sliderMax(v,b);
+    return `<div class="srow" data-c="${c}"><div class="stop"><span class="sname">${c}</span><span class="sval num" data-sv>${valTxt(v,b)}</span></div>
+    <div class="slider" data-slide="${c}" data-max="${mx}" role="slider" tabindex="0" aria-label="${c} deze maand" aria-valuemin="0" aria-valuemax="${mx/100}" aria-valuenow="${v/100}">
+      <div class="strack"><i class="sfill" style="width:${v/mx*100}%;background:${b&&v>b?"var(--rose)":COL[c]}"></i>${b?`<b class="sbud" style="left:${b/mx*100}%"></b>`:""}</div>
+      <span class="sthumb" style="left:${v/mx*100}%;border-color:${b&&v>b?"var(--rose)":COL[c]}"></span></div>
+    <div class="sbot"><small class="lab ${b&&v>b?"neg":""}" data-sn>${noteTxt(v,b)}</small><label class="blab">budget <input class="bud num" data-bud="${c}" inputmode="decimal" aria-label="Budget ${c}" placeholder="—" value="${b?toInput(b):""}"></label></div></div>`}).join("");
   $("uList").innerHTML=outs.length?outs.map(entryLi).join(""):`<li style="display:block"><p class="empty">Nog geen uitgaven in ${MN[cur.getMonth()]}. Tik op + om er een toe te voegen.</p></li>`;
   /* inkomsten */
   $("iTot").textContent=fmt(tin);
@@ -371,7 +382,7 @@ function render(){
     <span class="num ${t.res>=0?"pos":"neg"}">${t.res>=0?"+":"−"} ${fmt(Math.abs(t.res))}</span>
     <button class="x" data-del="trades" data-id="${esc(t.id)}" aria-label="Verwijder">×</button></li>`}).join("")
     :`<li style="display:block"><p class="empty">Nog geen trades. Oefen gerust eerst op een demorekening en log die hier.</p></li>`;
-  syncInputs();drawYear();drawCalc();drawDetail();
+  syncInputs();drawYear();drawCalc();drawDetail();if(!drag)fixThumbs();
 }
 function syncInputs(){const a=document.activeElement,c=settings.calc;
   [["cStart",toInput(c.start)],["cMonth",toInput(c.month)],["cRate",String(c.rate).replace(".",",")],["cYears",c.years],["tPotIn",toInput(settings.pot)],["tMaxIn",String(settings.maxLoss).replace(".",",")]]
@@ -558,6 +569,36 @@ document.addEventListener("input",e=>{if(/^c(Start|Month|Rate|Years)$/.test(e.ta
   if(e.target.id==="cStart"&&parseEur(v)>=0)c.start=parseEur(v);if(e.target.id==="cMonth"&&parseEur(v)>=0)c.month=parseEur(v);
   const keep=settings.calc;settings.calc=c;drawCalc();settings.calc=keep}});
 
+/* ---------- schuifbalken uitgaven ---------- */
+let drag=null;
+function sliderMax(v,b){const raw=Math.max(b?b*1.5:0,v*1.25,10000);return Math.ceil(raw/5000)*5000}
+function valTxt(v,b){return `<b>${esc(eur0.format(v/100))}</b>`+(b?` <span class="lab">van ${esc(eur0.format(b/100))}</span>`:"")}
+function noteTxt(v,b){if(!b)return v?"geen budget ingesteld":"nog niets uitgegeven";if(v>b)return "je zit "+eur0.format((v-b)/100)+" over je maximum van "+eur0.format(b/100);if(v===b)return "precies op budget";return "nog "+eur0.format((b-v)/100)+" over"}
+function sliderGeom(el){const t=el.querySelector(".strack").getBoundingClientRect();return{l:t.left,w:t.width}}
+function paintSlider(el,v){const c=el.dataset.slide,mx=+el.dataset.max,b=settings.budgets[c]||0,over=b&&v>b,pct=Math.min(100,v/mx*100),row=el.closest(".srow");
+  el.querySelector(".sfill").style.width=pct+"%";el.querySelector(".sfill").style.background=over?"var(--rose)":COL[c];
+  const th=el.querySelector(".sthumb");th.style.left=`calc(${pct}% * (100% - 24px) / 100%)`;th.style.left=`calc((100% - 24px) * ${pct/100})`;th.style.borderColor=over?"var(--rose)":COL[c];
+  row.querySelector("[data-sv]").innerHTML=valTxt(v,b);const n=row.querySelector("[data-sn]");n.textContent=noteTxt(v,b);n.className="lab"+(over?" neg":"");el.setAttribute("aria-valuenow",v/100)}
+function fixThumbs(){document.querySelectorAll(".slider").forEach(el=>{const th=el.querySelector(".sthumb"),f=parseFloat(el.querySelector(".sfill").style.width)||0;th.style.left=`calc((100% - 24px) * ${f/100})`})}
+function catState(c){const k=ym(),mine=S.ledger.filter(e=>e.t==="out"&&e.cat===c&&e.d.slice(0,7)===k),sid="s-"+k+"-"+c.replace(/[^A-Za-z]/g,""),sl=mine.find(e=>e.id===sid);
+  return{sid,sl,other:sum(mine.filter(e=>e.id!==sid)),total:sum(mine)}}
+function valFromX(x){const g=drag.g;let p=(x-g.l)/g.w;p=Math.max(0,Math.min(1,p));let v=Math.round(p*drag.max/500)*500;return Math.max(drag.min,v)}
+async function commit(c,v){const st=catState(c),amt=Math.max(0,v-st.other);
+  if(amt===(st.sl?st.sl.a:0))return;
+  if(amt===0){if(st.sl)await del("ledger",st.sid);return}
+  const t=today(),d=t.slice(0,7)===ym()?t:ym()+"-01";
+  await put("ledger",{id:st.sid,t:"out",cat:c,a:amt,d:st.sl?st.sl.d:d,n:"via schuifbalk"})}
+$("uCats").addEventListener("pointerdown",e=>{const el=e.target.closest(".slider");if(!el)return;e.preventDefault();
+  const c=el.dataset.slide,st=catState(c);drag={el,c,max:+el.dataset.max,min:st.other,g:sliderGeom(el),v:st.total};
+  try{el.setPointerCapture(e.pointerId)}catch(x){}drag.v=valFromX(e.clientX);paintSlider(el,drag.v)});
+$("uCats").addEventListener("pointermove",e=>{if(!drag)return;e.preventDefault();drag.v=valFromX(e.clientX);paintSlider(drag.el,drag.v)});
+const endDrag=async()=>{if(!drag)return;const d=drag;drag=null;try{await commit(d.c,d.v)}catch(x){}render()};
+$("uCats").addEventListener("pointerup",endDrag);$("uCats").addEventListener("pointercancel",endDrag);
+$("uCats").addEventListener("keydown",async e=>{const el=e.target.closest(".slider");if(!el)return;const c=el.dataset.slide,st=catState(c);let v=st.total;
+  if(e.key==="ArrowRight"||e.key==="ArrowUp")v+=500;else if(e.key==="ArrowLeft"||e.key==="ArrowDown")v=Math.max(st.other,v-500);else return;
+  e.preventDefault();e.stopPropagation();await commit(c,v)});
+["touchstart","touchmove"].forEach(t=>$("uCats").addEventListener(t,e=>{if(e.target.closest(".slider"))e.stopPropagation()},{passive:true}));
+
 /* ---------- back-up ---------- */
 $("bkCopy").addEventListener("click",async()=>{const txt=JSON.stringify({app:"finance",v:1,ledger:S.ledger,positions:S.positions,trades:S.trades,settings});
   try{await navigator.clipboard.writeText(txt);$("bkMsg").textContent="Gekopieerd: "+S.ledger.length+" boekingen."}catch(e){$("bkIn").value=txt;$("bkIn").select();$("bkMsg").textContent="Kopiëren lukte niet: selecteer de tekst in het vak en kopieer hem zelf."}});
@@ -573,7 +614,7 @@ $("bkLoad").addEventListener("click",async()=>{let d;try{d=JSON.parse($("bkIn").
 S.ledger=lsGet("ledger",[]);S.positions=lsGet("positions",[]);S.trades=lsGet("trades",[]);settings={...settings,...lsGet("settings",{})};
 render();const h0=location.hash.slice(1);go(PAGES.includes(h0)?h0:"overzicht",false);
 $("store").textContent="Opgeslagen op dit toestel.";
-$("store").textContent="Versie 7 · Je gegevens staan op deze gsm. Maak geregeld een back-up via het blok hierboven.";
+$("store").textContent="Versie 8 · Je gegevens staan op deze gsm. Maak geregeld een back-up via het blok hierboven.";
 if("serviceWorker" in navigator){const had=!!navigator.serviceWorker.controller;let rl=false;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!rl){rl=true;location.reload()}});
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>{r.update().catch(()=>{});document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")r.update().catch(()=>{})})}).catch(()=>{})}
