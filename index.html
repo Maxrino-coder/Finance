@@ -91,6 +91,8 @@ h2{font:500 22px/1.2 "Inter Tight",Inter,sans-serif;margin:0 0 12px}
 .years button,.chip{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--mute);font-weight:600;font-size:14px}
 .years button[aria-pressed=true]{background:var(--ink);color:#1a0f1f;border-color:var(--ink)}
 svg .hit{cursor:pointer}
+.mhit{position:absolute;top:0;bottom:0;border:0;padding:0;margin:0;background:transparent;border-radius:8px;cursor:pointer;-webkit-tap-highlight-color:rgba(255,143,163,.18);touch-action:manipulation}
+.mhit:active,.mhit:focus-visible{background:rgba(255,255,255,.06)}
 .detail{position:fixed;inset:0;background:var(--bg);z-index:4;display:none;flex-direction:column}
 .detail.open{display:flex}
 .dtop{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 8px) max(4vw,14px) 8px;border-bottom:1px solid var(--line)}
@@ -130,7 +132,7 @@ svg .hit{cursor:pointer}
   <div class="card"><div class="hd"><h2>Jaaroverzicht <span id="yr"></span></h2>
     <div class="legend"><span><i style="background:var(--in)"></i>Inkomsten</span><span><i style="background:var(--rose)"></i>Uitgaven</span><span><i style="background:none;border:1.5px dashed var(--mute)"></i>Volgens plan</span></div></div>
     <div class="years scroll" id="years" role="group" aria-label="Jaar kiezen"></div>
-    <div class="fig"><svg id="yChart" role="img" aria-label="Inkomsten en uitgaven per maand"></svg></div>
+    <div class="fig"><svg id="yChart" role="img" aria-label="Inkomsten en uitgaven per maand"></svg><div id="yHits"></div></div>
     <div class="legend" id="yTot" style="margin-top:8px"></div><p class="note" id="yPlan"></p></div>
   <div class="card"><h2>Back-up</h2>
     <p class="note" style="margin-top:0">Kopieer al je gegevens als tekst om ze te bewaren of naar een andere versie van de app over te zetten. Plak een back-up hieronder om hem in te laden.</p>
@@ -247,8 +249,10 @@ label input,label select{display:block;width:100%;margin-top:4px;height:46px;pad
 </div>
 <section class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="dTitle">
   <div class="dtop"><button type="button" id="dBack" aria-label="Terug">‹ Terug</button><h2 id="dTitle">…</h2></div>
-  <div class="dbody"><div class="big num" id="dTot">€ 0,00</div>
-    <div class="card"><div class="fig" style="min-height:280px"><svg id="dChart" role="img" aria-label="Per categorie"></svg></div><p class="note" id="dNote"></p></div>
+  <div class="dbody"><div class="seg" role="group" aria-label="Soort" id="dSeg"><button type="button" data-dt="out" aria-pressed="true">Uitgaven</button><button type="button" data-dt="in" aria-pressed="false">Inkomsten</button></div>
+    <div class="big num" id="dTot" style="margin-top:10px">€ 0,00</div>
+    <div class="legend" id="dSaldo"></div>
+    <div class="card"><div class="fig" style="min-height:280px"><svg id="dChart" role="img" aria-label="Per categorie"></svg><div id="dHits"></div></div><p class="note" id="dNote"></p></div>
     <div class="card"><div class="hd"><h2 id="dSub">Alle boekingen</h2><button type="button" class="chip" id="dAll">Toon alles</button></div><ul class="list" id="dList"></ul></div></div>
 </section>
 <div class="toast" id="toast"><span>Verwijderd</span><button id="undo">Ongedaan maken</button></div>
@@ -362,9 +366,10 @@ function drawYear(){
     g+=`<rect x="${x-bw-1}" y="${H-B-g1}" width="${bw}" height="${g1}" rx="2" fill="none" stroke="#c6b3e0" stroke-dasharray="3 3" opacity=".7"/><rect x="${x+1}" y="${H-B-g2}" width="${bw}" height="${g2}" rx="2" fill="none" stroke="#ff8fa3" stroke-dasharray="3 3" opacity=".7"/>`;
     g+=`<rect x="${x-bw-1}" y="${H-B-h1}" width="${bw}" height="${h1}" rx="2" fill="#c6b3e0" opacity="${on?1:.75}"/><rect x="${x+1}" y="${H-B-h2}" width="${bw}" height="${h2}" rx="2" fill="#ff8fa3" opacity="${on?1:.75}"/>
     <text x="${x}" y="${H-8}" text-anchor="middle" font-size="12" fill="${on?"#fff":"#b9a9c4"}" font-weight="${on?600:400}">${W<520?MN[i][0].toUpperCase():MN[i].slice(0,3)}</text>`;
-    g+=`<rect class="hit" data-mi="${i}" data-t="in" x="${x-cw/2}" y="${T}" width="${cw/2}" height="${H-T}" fill="transparent"><title>Inkomsten ${MN[i]}</title></rect><rect class="hit" data-mi="${i}" data-t="out" x="${x}" y="${T}" width="${cw/2}" height="${H-T}" fill="transparent"><title>Uitgaven ${MN[i]}</title></rect>`});
-  yS.innerHTML=g;const ti=sum(data,d=>d[0]),to=sum(data,d=>d[1]);
-  $("yPlan").textContent="Gevulde balken zijn wat je echt hebt geboekt; de stippellijnen tonen je maandplan: "+eur0.format(pIn/100)+" in en "+eur0.format(pOut/100)+" uit"+(settings.loanOn?" (met huislening)":"")+", dus "+eur0.format((pIn-pOut)/100)+" over per maand. Tik op een balk voor de details van die maand.";
+  });
+  yS.innerHTML=g;
+  $("yHits").innerHTML=MN.map((m,i)=>`<button type="button" class="mhit" data-mi="${i}" style="left:${L+i*cw}px;width:${cw}px" aria-label="Details ${m} ${y}"></button>`).join("");const ti=sum(data,d=>d[0]),to=sum(data,d=>d[1]);
+  $("yPlan").textContent="Tik op een maand om te zien waaraan je geld ging. Gevulde balken zijn wat je echt hebt geboekt; de stippellijnen tonen je maandplan: "+eur0.format(pIn/100)+" in en "+eur0.format(pOut/100)+" uit"+(settings.loanOn?" (met huislening)":"")+", dus "+eur0.format((pIn-pOut)/100)+" over per maand.";
   $("yTot").innerHTML=`<span>Inkomsten ${y}: <b class="num" style="color:#fff">${esc(fmt(ti))}</b></span><span>Uitgaven ${y}: <b class="num" style="color:#fff">${esc(fmt(to))}</b></span><span>Gespaard: <b class="num" style="color:#fff">${esc(fmt(ti-to))}</b></span>`;
   $("years").innerHTML=yearsList().map(v=>`<button type="button" data-year="${v}" aria-pressed="${v===y}">${v}</button>`).join("");
 }
@@ -377,12 +382,15 @@ function closeDetail(){det=null;$("detail").classList.remove("open")}
 function drawDetail(){if(!det)return;
   const k=det.y+"-"+pad(det.mi+1),rows=monthOf(k).filter(e=>e.t===det.t),cats=det.t==="in"?IN:OUT;
   const B0=det.t==="out"?settings.budgets||{}:{},extra=[...new Set(rows.map(e=>e.cat))].filter(c=>!cats.includes(c)),all=cats.concat(extra),by=all.map(c=>[c,sum(rows.filter(e=>e.cat===c))]).filter(x=>x[1]||B0[x[0]]||det.cat===x[0]);
-  const tot=sum(rows);$("dTitle").textContent=(det.t==="in"?"Inkomsten ":"Uitgaven ")+MN[det.mi]+" "+det.y;
-  $("dTot").textContent=fmt(tot);$("dTot").style.color=det.t==="in"?"var(--in)":"var(--rose)";
+  const tot=sum(rows);$("dTitle").textContent=MN[det.mi][0].toUpperCase()+MN[det.mi].slice(1)+" "+det.y;
+  $("dTot").textContent=fmt(tot);
+  document.querySelectorAll("#dSeg button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.dt===det.t));
+  {const all2=monthOf(k),ti=sum(all2.filter(e=>e.t==="in")),to=sum(all2.filter(e=>e.t==="out"));
+   $("dSaldo").innerHTML=`<span>In: <b class="num" style="color:var(--in)">${esc(fmt(ti))}</b></span><span>Uit: <b class="num" style="color:var(--rose)">${esc(fmt(to))}</b></span><span>Saldo: <b class="num" style="color:#fff">${esc(fmt(ti-to))}</b></span>`}$("dTot").style.color=det.t==="in"?"var(--in)":"var(--rose)";
   const B=det.t==="out"?settings.budgets||{}:{};
   $("dNote").textContent=det.t==="out"&&Object.keys(B).length?"Stippellijn = je budget per categorie. Tik op een balk om alleen die boekingen te zien.":"Tik op een balk om alleen die boekingen te zien.";
   const s=$("dChart"),W=s.clientWidth,H=s.clientHeight;
-  if(W&&!by.length)s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="#b9a9c4">Nog niets geboekt in deze maand</text>`;
+  if(W&&!by.length){$("dHits").innerHTML="";s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-size="14" fill="#b9a9c4">Nog niets geboekt in deze maand</text>`}
   else if(W){const mx=Math.max(1,...by.map(x=>Math.max(x[1],B[x[0]]||0))),Lb=46,T=24,n=by.length,cw=W/n,bw=Math.min(44,cw*.6);let g="";
     by.forEach(([c,v],i)=>{const x=cw*i+cw/2,h=(H-Lb-T)*v/mx,sel=det.cat===c,dim=det.cat&&!sel,b=B[c]||0;
       if(b){const yb=H-Lb-(H-Lb-T)*b/mx;g+=`<line x1="${x-bw/2-4}" x2="${x+bw/2+4}" y1="${yb}" y2="${yb}" stroke="#fff" stroke-dasharray="3 3" opacity=".8"/>`}
@@ -390,8 +398,8 @@ function drawDetail(){if(!det)return;
       if(v)g+=`<text x="${x}" y="${H-Lb-h-6}" text-anchor="middle" font-size="11" fill="#fff">${esc(eur0.format(v/100))}</text>`;
       const SH={Nutsvoorzieningen:"Nuts",Abonnementen:"Abo's","Andere uitgaven":"Andere","Loon Advipro":"Loon","Andere inkomsten":"Andere","Vrije tijd":"Vrije tijd"},lab=cw<90?(SH[c]||(c.length>9?c.slice(0,8)+"…":c)):c;
       g+=`<text x="${x}" y="${H-Lb+16}" text-anchor="middle" font-size="11" fill="${sel?"#fff":"#b9a9c4"}" font-weight="${sel?600:400}">${esc(lab)}</text>`;
-      g+=`<rect class="hit" data-cat="${esc(c)}" x="${cw*i}" y="0" width="${cw}" height="${H}" fill="transparent"><title>${esc(c)}</title></rect>`});
-    s.innerHTML=g}
+      });
+    s.innerHTML=g;$("dHits").innerHTML=by.map(([c],i)=>`<button type="button" class="mhit" data-cat="${esc(c)}" style="left:${cw*i}px;width:${cw}px" aria-label="${esc(c)}"></button>`).join("")}
   const list=rows.filter(e=>!det.cat||e.cat===det.cat).sort((a,b)=>b.d.localeCompare(a.d));
   $("dSub").textContent=det.cat?det.cat+" · "+fmt(sum(list)):"Alle boekingen";
   $("dList").innerHTML=list.length?list.map(entryLi).join(""):`<li style="display:block"><p class="empty">Geen boekingen${det.cat?" voor "+esc(det.cat):""} in ${MN[det.mi]}.</p></li>`;
@@ -494,7 +502,8 @@ $("form").addEventListener("submit",async ev=>{
 let last=null,toastT;
 document.addEventListener("click",async e=>{const g=e.target.closest("[data-goto]");if(g){go(g.dataset.goto);return}
   const yb=e.target.closest("[data-year]");if(yb){chartYear=+yb.dataset.year;render();return}
-  const hb=e.target.closest("[data-mi]");if(hb){openDetail(+hb.dataset.mi,hb.dataset.t);return}
+  const hb=e.target.closest("[data-mi]");if(hb){openDetail(+hb.dataset.mi,"out");return}
+  const tb=e.target.closest("[data-dt]");if(tb&&det){det.t=tb.dataset.dt;det.cat=null;drawDetail();return}
   const cb=e.target.closest("[data-cat]");if(cb&&det){det.cat=det.cat===cb.dataset.cat?null:cb.dataset.cat;drawDetail();return}
   if(e.target.id==="dAll"&&det){det.cat=null;drawDetail();return}
   if(e.target.id==="dBack"){closeDetail();return}
